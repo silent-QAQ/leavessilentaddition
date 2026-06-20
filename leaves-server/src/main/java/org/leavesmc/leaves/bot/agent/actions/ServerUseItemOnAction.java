@@ -3,6 +3,7 @@ package org.leavesmc.leaves.bot.agent.actions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import org.jetbrains.annotations.NotNull;
@@ -32,8 +33,10 @@ public class ServerUseItemOnAction extends AbstractUseBotAction<ServerUseItemOnA
             return InteractionResult.FAIL;
         }
 
+        ItemStack previous = bot.getItemInHand(hand).copy();
         bot.updateItemInHand(hand);
         InteractionResult interactionResult = bot.gameMode.useItemOn(bot, bot.level(), bot.getItemInHand(hand), hand, hitResult);
+        bot.updateItemInHand(hand, previous);
         if (shouldSwing(interactionResult)) {
             bot.swing(hand);
         }

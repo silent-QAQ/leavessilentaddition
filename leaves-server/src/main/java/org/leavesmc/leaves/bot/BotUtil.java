@@ -5,6 +5,7 @@ import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.Container;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -64,6 +65,22 @@ public class BotUtil {
         return false;
     }
 
+    public static boolean replenishHandFromSources(@NotNull ServerBot bot, @NotNull InteractionHand hand, @NotNull ItemStack template, @NotNull List<ItemStack> sources) {
+        if (template.isEmpty()) {
+            return false;
+        }
+
+        for (ItemStack source : sources) {
+            if (source.isEmpty() || source == template || !ItemStack.isSameItemSameComponents(source, template)) {
+                continue;
+            }
+
+            bot.setItemInHand(hand, takeIntoHand(source, template.getMaxStackSize()));
+            return true;
+        }
+        return false;
+    }
+
     public static boolean replenishmentFromShulkerBoxes(@NotNull ItemStack itemStack, @NotNull List<ItemStack> inventorySources) {
         int count = itemStack.getMaxStackSize() / 2;
         if (itemStack.isEmpty() || itemStack.getCount() > 8 || count <= 8) {
@@ -92,6 +109,33 @@ public class BotUtil {
         return false;
     }
 
+    public static boolean replenishHandFromShulkerBoxes(@NotNull ServerBot bot, @NotNull InteractionHand hand, @NotNull ItemStack template, @NotNull List<ItemStack> inventorySources) {
+        if (template.isEmpty()) {
+            return false;
+        }
+
+        for (ItemStack stack : inventorySources) {
+            if (!(stack.getItem() instanceof BlockItem blockItem) || !(blockItem.getBlock() instanceof ShulkerBoxBlock)) {
+                continue;
+            }
+            ItemContainerContents contents = stack.getComponents().getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY);
+            List<ItemStack> mutable = new ArrayList<>();
+            contents.nonEmptyItems().forEach(inner -> mutable.add(inner.create()));
+
+            for (int i = 0; i < mutable.size(); i++) {
+                ItemStack inner = mutable.get(i);
+                if (inner.isEmpty() || !ItemStack.isSameItemSameComponents(inner, template)) {
+                    continue;
+                }
+                bot.setItemInHand(hand, takeIntoHand(inner, template.getMaxStackSize()));
+                mutable.set(i, inner);
+                writeContainerContents(stack, mutable);
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static boolean replenishmentFromContainers(@NotNull ItemStack itemStack, @NotNull List<Container> containers) {
         int count = itemStack.getMaxStackSize() / 2;
         if (itemStack.isEmpty() || itemStack.getCount() > 8 || count <= 8) {
@@ -105,6 +149,25 @@ public class BotUtil {
                     continue;
                 }
                 moveToHand(itemStack, source, count);
+                container.setChanged();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static boolean replenishHandFromContainers(@NotNull ServerBot bot, @NotNull InteractionHand hand, @NotNull ItemStack template, @NotNull List<Container> containers) {
+        if (template.isEmpty()) {
+            return false;
+        }
+
+        for (Container container : containers) {
+            for (int i = 0; i < container.getContainerSize(); i++) {
+                ItemStack source = container.getItem(i);
+                if (source.isEmpty() || !ItemStack.isSameItemSameComponents(source, template)) {
+                    continue;
+                }
+                bot.setItemInHand(hand, takeIntoHand(source, template.getMaxStackSize()));
                 container.setChanged();
                 return true;
             }
@@ -190,6 +253,13 @@ public class BotUtil {
         int transfer = Math.min(Math.max(preferredTransfer, 1), source.getCount());
         hand.grow(transfer);
         source.shrink(transfer);
+    }
+
+    private static @NotNull ItemStack takeIntoHand(@NotNull ItemStack source, int maxStackSize) {
+        int transfer = Math.min(Math.max(maxStackSize, 1), source.getCount());
+        ItemStack taken = source.copyWithCount(transfer);
+        source.shrink(transfer);
+        return taken;
     }
 
     private static void writeContainerContents(@NotNull ItemStack stack, @NotNull List<ItemStack> contents) {

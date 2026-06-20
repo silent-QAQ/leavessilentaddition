@@ -342,10 +342,15 @@ public class ServerBot extends ServerPlayer {
     }
 
     public void updateItemInHand(InteractionHand hand) {
-        ItemStack item = this.getItemInHand(hand);
+        this.updateItemInHand(hand, this.getItemInHand(hand));
+    }
 
-        if (!item.isEmpty()) {
-            if (this.autoReplenish) {
+    public void updateItemInHand(InteractionHand hand, @NotNull ItemStack referenceItem) {
+        ItemStack item = this.getItemInHand(hand);
+        ItemStack template = item.isEmpty() ? referenceItem : item;
+
+        if (this.autoReplenish && !template.isEmpty()) {
+            if (!item.isEmpty()) {
                 List<ItemStack> sources = new ArrayList<>(this.getInventory().getNonEquipmentItems());
                 if (!BotUtil.replenishment(item, sources)) {
                     sources.clear();
@@ -364,13 +369,38 @@ public class ServerBot extends ServerPlayer {
                         BotUtil.replenishmentFromShulkerBoxes(item, allSources);
                     }
                 }
+            } else {
+                List<ItemStack> sources = new ArrayList<>(this.getInventory().getNonEquipmentItems());
+                if (!BotUtil.replenishHandFromSources(this, hand, template, sources)) {
+                    sources.clear();
+                    this.getEnderChestInventory().getContents().forEach(ender -> {
+                        if (!ender.isEmpty()) {
+                            sources.add(ender);
+                        }
+                    });
+                    if (!BotUtil.replenishHandFromSources(this, hand, template, sources)) {
+                        List<ItemStack> allSources = new ArrayList<>(this.getInventory().getNonEquipmentItems());
+                        this.getEnderChestInventory().getContents().forEach(ender -> {
+                            if (!ender.isEmpty()) {
+                                allSources.add(ender);
+                            }
+                        });
+                        BotUtil.replenishHandFromShulkerBoxes(this, hand, template, allSources);
+                    }
+                }
             }
-            if (this.autoReplenishFromChest) {
+        }
+        item = this.getItemInHand(hand);
+        if (this.autoReplenishFromChest && !template.isEmpty()) {
+            if (!item.isEmpty()) {
                 BotUtil.replenishmentFromContainers(item, this.findNearbyContainers(4.0D));
+            } else {
+                BotUtil.replenishHandFromContainers(this, hand, template, this.findNearbyContainers(4.0D));
             }
-            if (BotUtil.isDamage(item, 10)) {
-                BotUtil.replaceTool(hand == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND, this);
-            }
+        }
+        item = this.getItemInHand(hand);
+        if (!item.isEmpty() && BotUtil.isDamage(item, 10)) {
+            BotUtil.replaceTool(hand == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND, this);
         }
         this.detectEquipmentUpdates();
     }
