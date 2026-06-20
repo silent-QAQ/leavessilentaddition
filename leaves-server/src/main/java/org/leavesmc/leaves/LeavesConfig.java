@@ -14,8 +14,11 @@ import org.bukkit.permissions.PermissionDefault;
 import org.bukkit.plugin.PluginManager;
 import org.jetbrains.annotations.NotNull;
 import org.leavesmc.leaves.bot.BotList;
+import org.leavesmc.leaves.bot.BotInventoryGui;
 import org.leavesmc.leaves.bot.ServerBot;
 import org.leavesmc.leaves.command.bot.BotCommand;
+import org.leavesmc.leaves.command.bot.PlayerCommand;
+import org.leavesmc.leaves.command.bot.TpbCommand;
 import org.leavesmc.leaves.command.leaves.LeavesCommand;
 import org.leavesmc.leaves.config.GlobalConfigManager;
 import org.leavesmc.leaves.config.annotations.GlobalConfig;
@@ -93,7 +96,10 @@ public final class LeavesConfig {
 
         GlobalConfigManager.init();
 
+        BotInventoryGui.INSTANCE.init();
         LeavesCommand.INSTANCE.register();
+        PlayerCommand.INSTANCE.register();
+        TpbCommand.INSTANCE.register();
     }
 
     public static void reload() {

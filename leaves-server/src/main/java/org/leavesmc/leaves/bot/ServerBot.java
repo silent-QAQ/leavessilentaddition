@@ -53,6 +53,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.craftbukkit.entity.CraftPlayer;
 import org.bukkit.command.CommandSender;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
@@ -95,8 +96,6 @@ public class ServerBot extends ServerPlayer {
 
     private final int tracingRange;
     private final BotStatsCounter stats;
-    private final BotInventoryContainer container;
-
     public int notSleepTicks;
 
     public int removeTaskId = -1;
@@ -117,7 +116,6 @@ public class ServerBot extends ServerPlayer {
 
         this.stats = new BotStatsCounter(server);
         this.recipeBook = new BotRecipeBook();
-        this.container = new BotInventoryContainer(this.getInventory());
         this.tracingRange = world.spigotConfig.playerTrackingRange * world.spigotConfig.playerTrackingRange;
 
         this.notSleepTicks = 0;
@@ -354,7 +352,7 @@ public class ServerBot extends ServerPlayer {
                 BotInventoryOpenEvent event = new BotInventoryOpenEvent(this.getBukkitEntity(), player1.getBukkitEntity());
                 getServer().server.getPluginManager().callEvent(event);
                 if (!event.isCancelled()) {
-                    player.openMenu(new SimpleMenuProvider((i, inventory, p) -> ChestMenu.sixRows(i, inventory, this.container), this.getDisplayName()));
+                    player.openMenu(new SimpleMenuProvider((i, inventory, p) -> ChestMenu.sixRows(i, inventory, new BotInventoryContainer(this, this.getInventory(), player1.getBukkitEntity())), this.getDisplayName()));
                     return InteractionResult.SUCCESS;
                 }
             }
@@ -594,6 +592,12 @@ public class ServerBot extends ServerPlayer {
 
     public void faceLocation(@NotNull Location loc) {
         this.look(loc.toVector().subtract(getLocation().toVector()), false);
+    }
+
+    public void openInventoryFor(@NotNull org.bukkit.entity.Player viewer) {
+        ((CraftPlayer) viewer).getHandle().openMenu(
+            new SimpleMenuProvider((i, inventory, p) -> ChestMenu.sixRows(i, inventory, new BotInventoryContainer(this, this.getInventory(), viewer)), this.getDisplayName())
+        );
     }
 
     public void look(Vector dir, boolean keepYaw) {
