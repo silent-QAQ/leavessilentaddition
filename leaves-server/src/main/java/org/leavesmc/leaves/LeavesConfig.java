@@ -46,6 +46,7 @@ import org.leavesmc.leaves.region.IRegionFileFactory;
 import org.leavesmc.leaves.region.RegionFileFormat;
 import org.leavesmc.leaves.region.linear.LinearVersion;
 import org.leavesmc.leaves.util.LeavesUpdateHelper;
+import org.leavesmc.leaves.util.IllegalItemRecipeHelper;
 import org.leavesmc.leaves.util.MathUtils;
 import org.leavesmc.leaves.util.McTechnicalModeHelper;
 import org.leavesmc.leaves.util.ServerI18nUtil;
@@ -100,6 +101,7 @@ public final class LeavesConfig {
         LeavesCommand.INSTANCE.register();
         PlayerCommand.INSTANCE.register();
         TpbCommand.INSTANCE.register();
+        IllegalItemRecipeHelper.reloadRecipes();
     }
 
     public static void reload() {
@@ -115,6 +117,7 @@ public final class LeavesConfig {
         }
 
         GlobalConfigManager.reload();
+        IllegalItemRecipeHelper.reloadRecipes();
     }
 
     public static void save() {
@@ -131,6 +134,7 @@ public final class LeavesConfig {
     public static class ModifyConfig {
 
         public FakeplayerConfig fakeplayer = new FakeplayerConfig();
+        public IllegalItemRecipesConfig illegalItemRecipes = new IllegalItemRecipesConfig();
 
         @GlobalConfigCategory("fakeplayer")
         public static class FakeplayerConfig {
@@ -271,6 +275,31 @@ public final class LeavesConfig {
                 @GlobalConfig("enable-locator-bar")
                 public boolean enableLocatorBar = false;
             }
+        }
+
+        @GlobalConfigCategory("illegal-item-recipes")
+        public static class IllegalItemRecipesConfig {
+
+            @GlobalConfig("enable")
+            public boolean enable = false;
+
+            @GlobalConfig("reinforced-deepslate")
+            public boolean reinforcedDeepslate = false;
+
+            @GlobalConfig("bedrock")
+            public boolean bedrock = false;
+
+            @GlobalConfig("barrier")
+            public boolean barrier = false;
+
+            @GlobalConfig("end-portal-frame")
+            public boolean endPortalFrame = false;
+
+            @GlobalConfig("light-15")
+            public boolean light15 = false;
+
+            @GlobalConfig("light-lower")
+            public boolean lightLower = false;
         }
 
         public MinecraftOLDConfig oldMC = new MinecraftOLDConfig();
