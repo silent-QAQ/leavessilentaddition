@@ -3,12 +3,15 @@ package org.leavesmc.leaves.util;
 import com.google.common.collect.Iterables;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.level.block.CopperChestBlock;
 import net.minecraft.world.level.block.ShulkerBoxBlock;
+import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
 import org.jetbrains.annotations.NotNull;
 import org.leavesmc.leaves.LeavesConfig;
 
@@ -100,6 +103,49 @@ public class ItemOverstackUtils {
         return getItemStackMaxCount(itemStack) > 1 && (!itemStack.isDamageableItem() || !itemStack.isDamaged());
     }
 
+    public static void tryStackShulkerBoxesInCopperChest(@NotNull BaseContainerBlockEntity container, int changedSlot) {
+        if (!(container.getBlockState().getBlock() instanceof CopperChestBlock)) {
+            return;
+        }
+        if (changedSlot < 0 || changedSlot >= container.getContainerSize()) {
+            return;
+        }
+
+        ItemStack source = container.getItem(changedSlot);
+        if (!isCopperChestAutoStackCandidate(source)) {
+            return;
+        }
+
+        int maxCount = getItemStackMaxCount(source);
+        if (source.getCount() >= maxCount) {
+            return;
+        }
+
+        for (int slot = 0; slot < container.getContainerSize(); slot++) {
+            if (slot == changedSlot) {
+                continue;
+            }
+
+            ItemStack target = container.getItem(slot);
+            if (!isCopperChestAutoStackCandidate(target) || !hasSameShulkerComponents(source, target)) {
+                continue;
+            }
+
+            int transfer = Math.min(source.getCount(), maxCount - target.getCount());
+            if (transfer <= 0) {
+                continue;
+            }
+
+            target.grow(transfer);
+            source.shrink(transfer);
+
+            if (source.isEmpty()) {
+                container.setItem(changedSlot, ItemStack.EMPTY);
+                break;
+            }
+        }
+    }
+
     private interface ItemUtil {
         boolean isEnabled();
 
@@ -169,5 +215,16 @@ public class ItemOverstackUtils {
             }
             return -1;
         }
+    }
+
+    private static boolean isCopperChestAutoStackCandidate(@NotNull ItemStack stack) {
+        return !stack.isEmpty()
+            && stack.getItem() instanceof BlockItem blockItem
+            && blockItem.getBlock() instanceof ShulkerBoxBlock
+            && getItemStackMaxCount(stack) > 1;
+    }
+
+    private static boolean hasSameShulkerComponents(@NotNull ItemStack stack1, @NotNull ItemStack stack2) {
+        return Objects.equals(stack1.getComponents(), stack2.getComponents());
     }
 }
