@@ -1,0 +1,138 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: LeavesMC CI <ci@leavesmc.org>
+Date: Sat, 20 Jun 2026 12:19:26 +0800
+Subject: [PATCH] Add large barrel pairing
+
+
+diff --git a/net/minecraft/world/level/block/BarrelBlock.java b/net/minecraft/world/level/block/BarrelBlock.java
+index 3cb08bf2ad4f8489272546a2b49dd34deb6a1805..a6e3f0c776365f67c8508380ed1ff2075771202f 100644
+--- a/net/minecraft/world/level/block/BarrelBlock.java
++++ b/net/minecraft/world/level/block/BarrelBlock.java
+@@ -3,14 +3,21 @@ package net.minecraft.world.level.block;
+ import com.mojang.serialization.MapCodec;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.Direction;
++import net.minecraft.network.chat.Component;
+ import net.minecraft.server.level.ServerLevel;
+ import net.minecraft.stats.Stats;
+ import net.minecraft.util.RandomSource;
++import net.minecraft.world.CompoundContainer;
++import net.minecraft.world.Container;
+ import net.minecraft.world.Containers;
+ import net.minecraft.world.InteractionResult;
++import net.minecraft.world.MenuProvider;
++import net.minecraft.world.SimpleMenuProvider;
+ import net.minecraft.world.entity.monster.piglin.PiglinAi;
++import net.minecraft.world.entity.player.Inventory;
+ import net.minecraft.world.entity.player.Player;
+ import net.minecraft.world.inventory.AbstractContainerMenu;
++import net.minecraft.world.inventory.ChestMenu;
+ import net.minecraft.world.item.context.BlockPlaceContext;
+ import net.minecraft.world.level.Level;
+ import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+@@ -28,6 +35,7 @@ public class BarrelBlock extends BaseEntityBlock {
+     public static final MapCodec<BarrelBlock> CODEC = simpleCodec(BarrelBlock::new);
+     public static final EnumProperty<Direction> FACING = BlockStateProperties.FACING;
+     public static final BooleanProperty OPEN = BlockStateProperties.OPEN;
++    private static final Component CONTAINER_TITLE = Component.translatable("container.barrel");
+ 
+     @Override
+     public MapCodec<BarrelBlock> codec() {
+@@ -43,9 +51,12 @@ public class BarrelBlock extends BaseEntityBlock {
+     protected InteractionResult useWithoutItem(
+         final BlockState state, final Level level, final BlockPos pos, final Player player, final BlockHitResult hitResult
+     ) {
+-        if (level instanceof ServerLevel serverLevel && level.getBlockEntity(pos) instanceof BarrelBlockEntity barrelBlockEntity && player.openMenu(barrelBlockEntity).isPresent()) { // Paper - Fix InventoryOpenEvent cancellation
++        if (level instanceof ServerLevel serverLevel) {
++            MenuProvider menuProvider = this.getMenuProvider(state, level, pos);
++            if (menuProvider != null && player.openMenu(menuProvider).isPresent()) { // Paper - Fix InventoryOpenEvent cancellation
+             player.awardStat(Stats.OPEN_BARREL);
+             PiglinAi.angerNearbyPiglins(serverLevel, player, true);
++            }
+         }
+ 
+         return InteractionResult.SUCCESS;
+@@ -83,7 +94,7 @@ public class BarrelBlock extends BaseEntityBlock {
+ 
+     @Override
+     protected int getAnalogOutputSignal(final BlockState state, final Level level, final BlockPos pos, final Direction direction) {
+-        return AbstractContainerMenu.getRedstoneSignalFromBlockEntity(level.getBlockEntity(pos));
++        return AbstractContainerMenu.getRedstoneSignalFromContainer(getContainer(level, pos, state));
+     }
+ 
+     @Override
+@@ -105,4 +116,53 @@ public class BarrelBlock extends BaseEntityBlock {
+     public BlockState getStateForPlacement(final BlockPlaceContext context) {
+         return this.defaultBlockState().setValue(FACING, context.getNearestLookingDirection().getOpposite());
+     }
++
++    public @Nullable MenuProvider getMenuProvider(final BlockState state, final Level level, final BlockPos pos) {
++        Container container = getContainer(level, pos, state);
++        if (container == null) {
++            return null;
++        }
++
++        if (container instanceof BarrelBlockEntity barrelBlockEntity) {
++            return barrelBlockEntity;
++        }
++
++        return new SimpleMenuProvider((containerId, inventory, player) -> ChestMenu.sixRows(containerId, inventory, container), getDisplayName(container));
++    }
++
++    public static @Nullable Container getContainer(final Level level, final BlockPos pos, final BlockState state) {
++        if (!(level.getBlockEntity(pos) instanceof BarrelBlockEntity barrelBlockEntity)) {
++            return null;
++        }
++
++        BarrelBlockEntity partner = getConnectedBarrel(level, pos, state);
++        return partner == null ? barrelBlockEntity : new CompoundContainer(barrelBlockEntity, partner);
++    }
++
++    public static @Nullable BarrelBlockEntity getConnectedBarrel(final Level level, final BlockPos pos, final BlockState state) {
++        Direction facing = state.getValue(FACING);
++        BlockPos partnerPos = pos.relative(facing.getOpposite());
++        BlockState partnerState = level.getBlockState(partnerPos);
++        if (!partnerState.is(state.getBlock()) || partnerState.getValue(FACING) != facing.getOpposite()) {
++            return null;
++        }
++
++        return level.getBlockEntity(partnerPos) instanceof BarrelBlockEntity partner ? partner : null;
++    }
++
++    private static Component getDisplayName(final Container container) {
++        if (container instanceof CompoundContainer compoundContainer) {
++            if (compoundContainer.container1 instanceof BarrelBlockEntity first && first.hasCustomName()) {
++                return first.getDisplayName();
++            }
++
++            if (compoundContainer.container2 instanceof BarrelBlockEntity second && second.hasCustomName()) {
++                return second.getDisplayName();
++            }
++        } else if (container instanceof BarrelBlockEntity barrelBlockEntity && barrelBlockEntity.hasCustomName()) {
++            return barrelBlockEntity.getDisplayName();
++        }
++
++        return CONTAINER_TITLE;
++    }
+ }
+diff --git a/net/minecraft/world/level/block/entity/BarrelBlockEntity.java b/net/minecraft/world/level/block/entity/BarrelBlockEntity.java
+index eda3227ab3b7c6998345ddd9ecf50553dfcc8108..23de6015dd9bd3bc58d65b9751ac8fa4c344eed2 100644
+--- a/net/minecraft/world/level/block/entity/BarrelBlockEntity.java
++++ b/net/minecraft/world/level/block/entity/BarrelBlockEntity.java
+@@ -8,6 +8,7 @@ import net.minecraft.network.chat.Component;
+ import net.minecraft.sounds.SoundEvent;
+ import net.minecraft.sounds.SoundEvents;
+ import net.minecraft.sounds.SoundSource;
++import net.minecraft.world.CompoundContainer;
+ import net.minecraft.world.Container;
+ import net.minecraft.world.ContainerHelper;
+ import net.minecraft.world.entity.ContainerUser;
+@@ -88,7 +89,7 @@ public class BarrelBlockEntity extends RandomizableContainerBlockEntity implemen
+         public boolean isOwnContainer(final Player player) {
+             if (player.containerMenu instanceof ChestMenu) {
+                 Container container = ((ChestMenu)player.containerMenu).getContainer();
+-                return container == BarrelBlockEntity.this;
++                return container == BarrelBlockEntity.this || container instanceof CompoundContainer compoundContainer && compoundContainer.contains(BarrelBlockEntity.this);
+             } else {
+                 return false;
+             }

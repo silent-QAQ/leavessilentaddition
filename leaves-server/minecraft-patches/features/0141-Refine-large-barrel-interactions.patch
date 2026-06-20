@@ -1,0 +1,87 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: LeavesMC CI <ci@leavesmc.org>
+Date: Sat, 20 Jun 2026 12:56:08 +0800
+Subject: [PATCH] Refine large barrel interactions
+
+
+diff --git a/net/minecraft/world/level/block/BarrelBlock.java b/net/minecraft/world/level/block/BarrelBlock.java
+index a6e3f0c776365f67c8508380ed1ff2075771202f..5493d053024a8438229ec8d9c7452bed69591564 100644
+--- a/net/minecraft/world/level/block/BarrelBlock.java
++++ b/net/minecraft/world/level/block/BarrelBlock.java
+@@ -14,13 +14,13 @@ import net.minecraft.world.InteractionResult;
+ import net.minecraft.world.MenuProvider;
+ import net.minecraft.world.SimpleMenuProvider;
+ import net.minecraft.world.entity.monster.piglin.PiglinAi;
+-import net.minecraft.world.entity.player.Inventory;
+ import net.minecraft.world.entity.player.Player;
+ import net.minecraft.world.inventory.AbstractContainerMenu;
+ import net.minecraft.world.inventory.ChestMenu;
+ import net.minecraft.world.item.context.BlockPlaceContext;
+ import net.minecraft.world.level.Level;
+ import net.minecraft.world.level.block.entity.BarrelBlockEntity;
++import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
+ import net.minecraft.world.level.block.entity.BlockEntity;
+ import net.minecraft.world.level.block.state.BlockBehaviour;
+ import net.minecraft.world.level.block.state.BlockState;
+@@ -29,13 +29,14 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+ import net.minecraft.world.level.block.state.properties.BooleanProperty;
+ import net.minecraft.world.level.block.state.properties.EnumProperty;
+ import net.minecraft.world.phys.BlockHitResult;
++import net.minecraft.world.phys.Vec3;
+ import org.jspecify.annotations.Nullable;
+ 
+ public class BarrelBlock extends BaseEntityBlock {
+     public static final MapCodec<BarrelBlock> CODEC = simpleCodec(BarrelBlock::new);
+     public static final EnumProperty<Direction> FACING = BlockStateProperties.FACING;
+     public static final BooleanProperty OPEN = BlockStateProperties.OPEN;
+-    private static final Component CONTAINER_TITLE = Component.translatable("container.barrel");
++    private static final Component CONTAINER_TITLE = Component.literal("Large Barrel");
+ 
+     @Override
+     public MapCodec<BarrelBlock> codec() {
+@@ -127,7 +128,23 @@ public class BarrelBlock extends BaseEntityBlock {
+             return barrelBlockEntity;
+         }
+ 
+-        return new SimpleMenuProvider((containerId, inventory, player) -> ChestMenu.sixRows(containerId, inventory, container), getDisplayName(container));
++        return new SimpleMenuProvider((containerId, inventory, player) -> {
++            CompoundContainer compoundContainer = (CompoundContainer) container;
++            BarrelBlockEntity first = (BarrelBlockEntity) compoundContainer.container1;
++            BarrelBlockEntity second = (BarrelBlockEntity) compoundContainer.container2;
++            if (first.canOpen(player) && second.canOpen(player)) {
++                first.unpackLootTable(player);
++                second.unpackLootTable(player);
++                return ChestMenu.sixRows(containerId, inventory, compoundContainer);
++            }
++
++            BaseContainerBlockEntity.sendChestLockedNotifications(
++                Vec3.atCenterOf(first.getBlockPos()).add(Vec3.atCenterOf(second.getBlockPos())).scale(0.5),
++                player,
++                getDisplayName(compoundContainer)
++            );
++            return null;
++        }, getDisplayName(container));
+     }
+ 
+     public static @Nullable Container getContainer(final Level level, final BlockPos pos, final BlockState state) {
+diff --git a/net/minecraft/world/level/block/entity/HopperBlockEntity.java b/net/minecraft/world/level/block/entity/HopperBlockEntity.java
+index 06f811f9771c7b6dd82b1e2fbcd715db3039f517..82dd29105d73debc31d0234b5609465a67c9cea5 100644
+--- a/net/minecraft/world/level/block/entity/HopperBlockEntity.java
++++ b/net/minecraft/world/level/block/entity/HopperBlockEntity.java
+@@ -19,6 +19,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
+ import net.minecraft.world.inventory.HopperMenu;
+ import net.minecraft.world.item.ItemStack;
+ import net.minecraft.world.level.Level;
++import net.minecraft.world.level.block.BarrelBlock;
+ import net.minecraft.world.level.block.Block;
+ import net.minecraft.world.level.block.ChestBlock;
+ import net.minecraft.world.level.block.HopperBlock;
+@@ -835,6 +836,8 @@ public class HopperBlockEntity extends RandomizableContainerBlockEntity implemen
+         } else if (state.hasBlockEntity() && level.getBlockEntity(pos) instanceof Container container) {
+             if (container instanceof ChestBlockEntity && block instanceof ChestBlock chestBlock) {
+                 container = ChestBlock.getContainer(chestBlock, state, level, pos, true);
++            } else if (container instanceof BarrelBlockEntity && block instanceof BarrelBlock) {
++                container = BarrelBlock.getContainer(level, pos, state);
+             }
+ 
+             return container;
