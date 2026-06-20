@@ -2,13 +2,22 @@ package org.leavesmc.leaves.bot;
 
 import com.google.common.base.Charsets;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
 import org.bukkit.Bukkit;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.leavesmc.leaves.LeavesConfig;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -34,6 +43,73 @@ public class BotUtil {
                 }
             }
         }
+    }
+
+    public static boolean replenishment(@NotNull ItemStack itemStack, @NotNull List<ItemStack> sources) {
+        int count = itemStack.getMaxStackSize() / 2;
+        if (itemStack.isEmpty() || itemStack.getCount() > 8 || count <= 8) {
+            return false;
+        }
+
+        for (ItemStack source : sources) {
+            if (source == ItemStack.EMPTY || source == itemStack) {
+                continue;
+            }
+
+            if (ItemStack.isSameItemSameComponents(source, itemStack)) {
+                moveToHand(itemStack, source, count);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static boolean replenishmentFromShulkerBoxes(@NotNull ItemStack itemStack, @NotNull List<ItemStack> inventorySources) {
+        int count = itemStack.getMaxStackSize() / 2;
+        if (itemStack.isEmpty() || itemStack.getCount() > 8 || count <= 8) {
+            return false;
+        }
+
+        for (ItemStack stack : inventorySources) {
+            if (!(stack.getItem() instanceof BlockItem blockItem) || !(blockItem.getBlock() instanceof ShulkerBoxBlock)) {
+                continue;
+            }
+            ItemContainerContents contents = stack.getComponents().getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY);
+            List<ItemStack> mutable = new ArrayList<>();
+            contents.nonEmptyItems().forEach(inner -> mutable.add(inner.create()));
+
+            for (int i = 0; i < mutable.size(); i++) {
+                ItemStack inner = mutable.get(i);
+                if (inner.isEmpty() || !ItemStack.isSameItemSameComponents(inner, itemStack)) {
+                    continue;
+                }
+                moveToHand(itemStack, inner, count);
+                mutable.set(i, inner);
+                writeContainerContents(stack, mutable);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static boolean replenishmentFromContainers(@NotNull ItemStack itemStack, @NotNull List<Container> containers) {
+        int count = itemStack.getMaxStackSize() / 2;
+        if (itemStack.isEmpty() || itemStack.getCount() > 8 || count <= 8) {
+            return false;
+        }
+
+        for (Container container : containers) {
+            for (int i = 0; i < container.getContainerSize(); i++) {
+                ItemStack source = container.getItem(i);
+                if (source.isEmpty() || !ItemStack.isSameItemSameComponents(source, itemStack)) {
+                    continue;
+                }
+                moveToHand(itemStack, source, count);
+                container.setChanged();
+                return true;
+            }
+        }
+        return false;
     }
 
     public static void replaceTool(@NotNull EquipmentSlot slot, @NotNull ServerBot bot) {
@@ -108,5 +184,21 @@ public class BotUtil {
         }
 
         return BotList.INSTANCE.bots.size() < LeavesConfig.modify.fakeplayer.limit;
+    }
+
+    private static void moveToHand(@NotNull ItemStack hand, @NotNull ItemStack source, int preferredTransfer) {
+        int transfer = Math.min(Math.max(preferredTransfer, 1), source.getCount());
+        hand.grow(transfer);
+        source.shrink(transfer);
+    }
+
+    private static void writeContainerContents(@NotNull ItemStack stack, @NotNull List<ItemStack> contents) {
+        CompoundTag customData = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        stack.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(contents));
+        if (customData.isEmpty()) {
+            stack.remove(DataComponents.CUSTOM_DATA);
+        } else {
+            stack.set(DataComponents.CUSTOM_DATA, CustomData.of(customData));
+        }
     }
 }

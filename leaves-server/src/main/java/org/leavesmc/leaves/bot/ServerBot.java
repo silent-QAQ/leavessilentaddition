@@ -27,6 +27,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.Container;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySelector;
@@ -42,6 +43,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.level.storage.ValueInput;
@@ -76,6 +80,7 @@ import org.leavesmc.leaves.util.MathUtils;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -93,6 +98,9 @@ public class ServerBot extends ServerPlayer {
     public BotCreateState createState;
     public UUID createPlayer;
     public boolean handsBusy = false;
+    private boolean keepInventoryOnDeath = false;
+    private boolean autoReplenish = false;
+    private boolean autoReplenishFromChest = false;
 
     private final int tracingRange;
     private final BotStatsCounter stats;
@@ -337,7 +345,29 @@ public class ServerBot extends ServerPlayer {
         ItemStack item = this.getItemInHand(hand);
 
         if (!item.isEmpty()) {
-            BotUtil.replenishment(item, getInventory().getNonEquipmentItems());
+            if (this.autoReplenish) {
+                List<ItemStack> sources = new ArrayList<>(this.getInventory().getNonEquipmentItems());
+                if (!BotUtil.replenishment(item, sources)) {
+                    sources.clear();
+                    this.getEnderChestInventory().getContents().forEach(ender -> {
+                        if (!ender.isEmpty()) {
+                            sources.add(ender);
+                        }
+                    });
+                    if (!BotUtil.replenishment(item, sources)) {
+                        List<ItemStack> allSources = new ArrayList<>(this.getInventory().getNonEquipmentItems());
+                        this.getEnderChestInventory().getContents().forEach(ender -> {
+                            if (!ender.isEmpty()) {
+                                allSources.add(ender);
+                            }
+                        });
+                        BotUtil.replenishmentFromShulkerBoxes(item, allSources);
+                    }
+                }
+            }
+            if (this.autoReplenishFromChest) {
+                BotUtil.replenishmentFromContainers(item, this.findNearbyContainers(4.0D));
+            }
             if (BotUtil.isDamage(item, 10)) {
                 BotUtil.replaceTool(hand == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND, this);
             }
@@ -399,6 +429,12 @@ public class ServerBot extends ServerPlayer {
                 configNbt.add(config.save(new CompoundTag()));
             }
         }
+
+        CompoundTag extraNbt = new CompoundTag();
+        extraNbt.putBoolean("keepInventoryOnDeath", this.keepInventoryOnDeath);
+        extraNbt.putBoolean("autoReplenish", this.autoReplenish);
+        extraNbt.putBoolean("autoReplenishFromChest", this.autoReplenishFromChest);
+        nbt.store("leavesBotExtras", CompoundTag.CODEC, extraNbt);
     }
 
     @Override
@@ -451,6 +487,13 @@ public class ServerBot extends ServerPlayer {
                 }
                 this.configs.get(key).load(configTag);
             }
+        }
+
+        if (nbt.read("leavesBotExtras", CompoundTag.CODEC).isPresent()) {
+            CompoundTag extraNbt = nbt.read("leavesBotExtras", CompoundTag.CODEC).orElseThrow();
+            this.keepInventoryOnDeath = extraNbt.getBooleanOr("keepInventoryOnDeath", false);
+            this.autoReplenish = extraNbt.getBooleanOr("autoReplenish", false);
+            this.autoReplenishFromChest = extraNbt.getBooleanOr("autoReplenishFromChest", false);
         }
     }
 
@@ -524,6 +567,12 @@ public class ServerBot extends ServerPlayer {
         this.removeEntitiesOnShoulder();
         if (this.level().getGameRules().get(GameRules.FORGIVE_DEAD_PLAYERS)) {
             this.tellNeutralMobsThatIDied();
+        }
+        if (this.keepInventoryOnDeath) {
+            String botName = this.getScoreboardName();
+            getServer().getBotList().removeBot(this, BotRemoveEvent.RemoveReason.DEATH, null, true, false);
+            Bukkit.getScheduler().runTaskLater(MinecraftInternalPlugin.INSTANCE, () -> BotList.INSTANCE.loadNewManualSavedBot(botName), 1L);
+            return;
         }
         getServer().getBotList().removeBot(this, BotRemoveEvent.RemoveReason.DEATH, null, false, false);
     }
@@ -717,10 +766,65 @@ public class ServerBot extends ServerPlayer {
         return this.getConfig(config).getValue();
     }
 
+    public boolean isKeepInventoryOnDeath() {
+        return keepInventoryOnDeath;
+    }
+
+    public void setKeepInventoryOnDeath(boolean keepInventoryOnDeath) {
+        this.keepInventoryOnDeath = keepInventoryOnDeath;
+    }
+
+    public boolean isAutoReplenish() {
+        return autoReplenish;
+    }
+
+    public void setAutoReplenish(boolean autoReplenish) {
+        this.autoReplenish = autoReplenish;
+    }
+
+    public boolean isAutoReplenishFromChest() {
+        return autoReplenishFromChest;
+    }
+
+    public void setAutoReplenishFromChest(boolean autoReplenishFromChest) {
+        this.autoReplenishFromChest = autoReplenishFromChest;
+    }
+
     @Override
     @NotNull
     public CraftBot getBukkitEntity() {
         return (CraftBot) super.getBukkitEntity();
+    }
+
+    private @NotNull List<Container> findNearbyContainers(double radius) {
+        List<Container> containers = new ArrayList<>();
+        HashSet<BlockPos> seen = new HashSet<>();
+        BlockPos center = this.blockPosition();
+        int blockRadius = (int) Math.ceil(radius);
+        for (int x = -blockRadius; x <= blockRadius; x++) {
+            for (int y = -blockRadius; y <= blockRadius; y++) {
+                for (int z = -blockRadius; z <= blockRadius; z++) {
+                    BlockPos pos = center.offset(x, y, z);
+                    if (pos.distSqr(center) > radius * radius || !seen.add(pos)) {
+                        continue;
+                    }
+                    if (!(this.level().getBlockEntity(pos) instanceof BaseContainerBlockEntity blockEntity)) {
+                        continue;
+                    }
+                    if (blockEntity instanceof ChestBlockEntity chestBlockEntity) {
+                        if (chestBlockEntity.getBlockState().getBlock() instanceof ChestBlock chestBlock) {
+                            Container chest = ChestBlock.getContainer(chestBlock, chestBlockEntity.getBlockState(), this.level(), pos, true);
+                            if (chest != null) {
+                                containers.add(chest);
+                                continue;
+                            }
+                        }
+                    }
+                    containers.add(blockEntity);
+                }
+            }
+        }
+        return containers;
     }
 
     public enum TickType {

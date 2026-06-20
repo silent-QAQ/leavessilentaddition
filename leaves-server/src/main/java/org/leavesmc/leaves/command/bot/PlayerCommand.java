@@ -666,8 +666,10 @@ public final class PlayerCommand extends RootNode {
 
         @Override
         protected boolean execute(@NotNull CommandContext context) {
-            context.getSender().sendMessage(text("keepi is not implemented yet on this branch", RED));
-            return false;
+            ServerBot bot = targetBot(context);
+            bot.setKeepInventoryOnDeath(!bot.isKeepInventoryOnDeath());
+            context.getSender().sendMessage(text("keepi for " + bot.getScoreboardName() + " is now " + (bot.isKeepInventoryOnDeath() ? "on" : "off"), GRAY));
+            return true;
         }
     }
 
@@ -684,8 +686,11 @@ public final class PlayerCommand extends RootNode {
 
             @Override
             protected boolean execute(@NotNull CommandContext context) {
-                context.getSender().sendMessage(text("replenish is not implemented yet on this branch", RED));
-                return false;
+                ServerBot bot = BotCommandSupport.requireBot(context.getArgument(PlayerNameArgument.class));
+                boolean enabled = context.getArgument(ValueNode.class);
+                bot.setAutoReplenish(enabled);
+                context.getSender().sendMessage(text("replenish for " + bot.getScoreboardName() + " is now " + (enabled ? "on" : "off"), GRAY));
+                return true;
             }
         }
     }
@@ -703,8 +708,11 @@ public final class PlayerCommand extends RootNode {
 
             @Override
             protected boolean execute(@NotNull CommandContext context) {
-                context.getSender().sendMessage(text("replenishchest is not implemented yet on this branch", RED));
-                return false;
+                ServerBot bot = BotCommandSupport.requireBot(context.getArgument(PlayerNameArgument.class));
+                boolean enabled = context.getArgument(ValueNode.class);
+                bot.setAutoReplenishFromChest(enabled);
+                context.getSender().sendMessage(text("replenishchest for " + bot.getScoreboardName() + " is now " + (enabled ? "on" : "off"), GRAY));
+                return true;
             }
         }
     }
