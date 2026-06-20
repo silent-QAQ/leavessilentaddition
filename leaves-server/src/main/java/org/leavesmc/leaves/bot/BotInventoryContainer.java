@@ -39,20 +39,20 @@ public class BotInventoryContainer extends Inventory {
 
     static {
         placeholderButton = createButton(Items.STRUCTURE_VOID, Component.empty(), "placeholder");
-        activeHotbarButton = createButton(Items.BARRIER, Component.literal("Selected Hotbar Slot").withStyle(ChatFormatting.RED), "hotbar_active");
-        controlStopButton = createButton(Items.BARRIER, Component.literal("Stop All Actions").withStyle(ChatFormatting.RED), "stop");
-        modeToggleButton = createButton(Items.COMPASS, Component.literal("Toggle Action/Hotbar Row").withStyle(ChatFormatting.YELLOW), "toggle_mode");
-        swapHandsButton = createButton(Items.SHIELD, Component.literal("Swap Main/Offhand").withStyle(ChatFormatting.YELLOW), "swap_hands");
-        dropButton = createButton(Items.LAVA_BUCKET, Component.literal("Drop Held Item").withStyle(ChatFormatting.RED), "drop");
-        attackButton = createButton(Items.IRON_SWORD, Component.literal("Attack").withStyle(ChatFormatting.RED), "attack");
-        attackIntervalButton = createButton(Items.GOLDEN_SWORD, Component.literal("Timed Attack").withStyle(ChatFormatting.GOLD), "attack_interval");
-        useButton = createButton(Items.BOW, Component.literal("Use / Right Click").withStyle(ChatFormatting.GREEN), "use");
-        jumpButton = createButton(Items.FEATHER, Component.literal("Jump").withStyle(ChatFormatting.AQUA), "jump");
-        sneakButton = createButton(Items.LEATHER_BOOTS, Component.literal("Sneak Toggle").withStyle(ChatFormatting.BLUE), "sneak");
-        lookButton = createButton(Items.ENDER_EYE, Component.literal("Look At Viewer").withStyle(ChatFormatting.LIGHT_PURPLE), "look");
-        dismountButton = createButton(Items.SADDLE, Component.literal("Dismount").withStyle(ChatFormatting.GOLD), "dismount");
-        moveButton = createButton(Items.DIAMOND_BOOTS, Component.literal("Move Forward / Sprint").withStyle(ChatFormatting.GREEN), "move");
-        enderChestButton = createButton(Items.ENDER_CHEST, Component.literal("Open Ender Chest").withStyle(ChatFormatting.DARK_PURPLE), "ender_chest");
+        activeHotbarButton = createButton(Items.BARRIER, Component.literal("当前快捷栏").withStyle(ChatFormatting.RED), "hotbar_active");
+        controlStopButton = createButton(Items.BARRIER, Component.literal("停止全部动作").withStyle(ChatFormatting.RED), "stop");
+        modeToggleButton = createButton(Items.COMPASS, Component.literal("切换动作栏/快捷栏").withStyle(ChatFormatting.YELLOW), "toggle_mode");
+        swapHandsButton = createButton(Items.SHIELD, Component.literal("切换主副手").withStyle(ChatFormatting.YELLOW), "swap_hands");
+        dropButton = createButton(Items.LAVA_BUCKET, Component.literal("丢弃手持物品").withStyle(ChatFormatting.RED), "drop");
+        attackButton = createButton(Items.IRON_SWORD, Component.literal("左键一次/持续").withStyle(ChatFormatting.RED), "attack");
+        attackIntervalButton = createButton(Items.GOLDEN_SWORD, Component.literal("间隔左键(可破坏方块)").withStyle(ChatFormatting.GOLD), "attack_interval");
+        useButton = createButton(Items.BOW, Component.literal("右键使用/放置").withStyle(ChatFormatting.GREEN), "use");
+        jumpButton = createButton(Items.FEATHER, Component.literal("跳跃").withStyle(ChatFormatting.AQUA), "jump");
+        sneakButton = createButton(Items.LEATHER_BOOTS, Component.literal("切换潜行").withStyle(ChatFormatting.BLUE), "sneak");
+        lookButton = createButton(Items.ENDER_EYE, Component.literal("看向查看者").withStyle(ChatFormatting.LIGHT_PURPLE), "look");
+        dismountButton = createButton(Items.SADDLE, Component.literal("离开载具").withStyle(ChatFormatting.GOLD), "dismount");
+        moveButton = createButton(Items.DIAMOND_BOOTS, Component.literal("前进/疾跑").withStyle(ChatFormatting.GREEN), "move");
+        enderChestButton = createButton(Items.ENDER_CHEST, Component.literal("打开末影箱").withStyle(ChatFormatting.DARK_PURPLE), "ender_chest");
     }
 
     private final Inventory original;
@@ -157,7 +157,7 @@ public class BotInventoryContainer extends Inventory {
         }
         return createButton(
             Items.STRUCTURE_VOID,
-            Component.literal("Switch To Hotbar " + (index + 1)).withStyle(ChatFormatting.YELLOW),
+            Component.literal("切换到快捷栏 " + (index + 1)).withStyle(ChatFormatting.YELLOW),
             "hotbar_" + index,
             index + 1
         );

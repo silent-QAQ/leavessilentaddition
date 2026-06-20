@@ -19,11 +19,13 @@ import org.leavesmc.leaves.bot.BotList;
 import org.leavesmc.leaves.bot.BotUtil;
 import org.leavesmc.leaves.bot.ServerBot;
 import org.leavesmc.leaves.bot.agent.actions.ServerAttackAction;
+import org.leavesmc.leaves.bot.agent.actions.ServerBreakBlockAction;
 import org.leavesmc.leaves.bot.agent.actions.ServerJumpAction;
 import org.leavesmc.leaves.bot.agent.actions.ServerLookAction;
 import org.leavesmc.leaves.bot.agent.actions.ServerMoveAction;
 import org.leavesmc.leaves.bot.agent.actions.ServerSneakAction;
 import org.leavesmc.leaves.bot.agent.actions.ServerUseItemAction;
+import org.leavesmc.leaves.bot.agent.actions.ServerUseItemAutoAction;
 import org.leavesmc.leaves.entity.bot.action.MoveAction.MoveDirection;
 import org.leavesmc.leaves.event.bot.BotCreateEvent;
 import org.leavesmc.leaves.event.bot.BotRemoveEvent;
@@ -197,14 +199,18 @@ public final class BotCommandSupport {
     }
 
     public static void scheduleAttack(@NotNull ServerBot bot, int interval, int times) {
-        ServerAttackAction action = new ServerAttackAction();
+        stopActionByName(bot, "attack");
+        stopActionByName(bot, "break");
+        var action = new ServerAttackOrBreakAction();
         action.setDoIntervalTick(interval);
         action.setDoNumber(times);
         bot.addBotAction(action, null);
     }
 
     public static void scheduleUse(@NotNull ServerBot bot, int interval, int times) {
-        ServerUseItemAction action = new ServerUseItemAction();
+        stopActionByName(bot, "use");
+        stopActionByName(bot, "use_auto");
+        ServerUseItemAutoAction action = new ServerUseItemAutoAction();
         action.setDoIntervalTick(interval);
         action.setDoNumber(times);
         bot.addBotAction(action, null);
@@ -363,5 +369,17 @@ public final class BotCommandSupport {
             cloned[i] = contents[i] == null ? null : contents[i].clone();
         }
         return cloned;
+    }
+
+    private static final class ServerAttackOrBreakAction extends ServerAttackAction {
+        private final ServerBreakBlockAction breakAction = new ServerBreakBlockAction();
+
+        @Override
+        public boolean doTick(@NotNull ServerBot bot) {
+            if (super.doTick(bot)) {
+                return true;
+            }
+            return this.breakAction.doTick(bot);
+        }
     }
 }
