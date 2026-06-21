@@ -1,0 +1,301 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Codex <codex@openai>
+Date: Sun, 21 Jun 2026 21:40:00 +0800
+Subject: [PATCH] Add April Fools blocks
+
+diff --git a/net/minecraft/references/BlockItemIds.java b/net/minecraft/references/BlockItemIds.java
+index db347fc..a2d37d8 100644
+--- a/net/minecraft/references/BlockItemIds.java
++++ b/net/minecraft/references/BlockItemIds.java
+@@ -780,6 +780,14 @@ public class BlockItemIds {
+     public static final WeatheringCopperCollection<BlockItemId> COPPER_CHEST = createSimpleCopper("copper_chest");
+     public static final WeatheringCopperCollection<BlockItemId> COPPER_GOLEM_STATUE = createSimpleCopper("copper_golem_statue");
+     public static final WeatheringCopperCollection<BlockItemId> LIGHTNING_ROD = createSimpleCopper("lightning_rod");
++    public static final BlockItemId PICKAXE_BLOCK = BlockItemId.create(
++        net.minecraft.resources.Identifier.fromNamespaceAndPath("aprilfools", "pickaxe_block"),
++        net.minecraft.resources.Identifier.fromNamespaceAndPath("aprilfools", "pickaxe_block")
++    );
++    public static final BlockItemId PLACE_BLOCK = BlockItemId.create(
++        net.minecraft.resources.Identifier.fromNamespaceAndPath("aprilfools", "place_block"),
++        net.minecraft.resources.Identifier.fromNamespaceAndPath("aprilfools", "place_block")
++    );
+ 
+     private static ColorCollection<BlockItemId> createSimpleColored(final String baseName) {
+         return ColorCollection.prefixWithColor(ColorCollection.create(baseName)).map(BlockItemId::create);
+diff --git a/net/minecraft/world/item/Items.java b/net/minecraft/world/item/Items.java
+index f7d7bd4..d7979c9 100644
+--- a/net/minecraft/world/item/Items.java
++++ b/net/minecraft/world/item/Items.java
+@@ -2077,6 +2077,8 @@ public class Items {
+             .component(DataComponents.CONSUMABLE, Consumables.OMINOUS_BOTTLE)
+             .component(DataComponents.OMINOUS_BOTTLE_AMPLIFIER, new OminousBottleAmplifier(0))
+     );
++    public static final Item PICKAXE_BLOCK = registerBlock(BlockItemIds.PICKAXE_BLOCK, Blocks.PICKAXE_BLOCK);
++    public static final Item PLACE_BLOCK = registerBlock(BlockItemIds.PLACE_BLOCK, Blocks.PLACE_BLOCK);
+ 
+     private static Function<Item.Properties, Item> createBlockItemWithCustomItemName(final Block block) {
+         return p -> new BlockItem(block, p.useItemDescriptionPrefix());
+diff --git a/net/minecraft/world/level/block/Blocks.java b/net/minecraft/world/level/block/Blocks.java
+index 3ee7f5c..b6d64be 100644
+--- a/net/minecraft/world/level/block/Blocks.java
++++ b/net/minecraft/world/level/block/Blocks.java
+@@ -5846,6 +5846,16 @@ public class Blocks {
+             .sound(SoundType.SWEET_BERRY_BUSH)
+             .pushReaction(PushReaction.DESTROY)
+     );
++    public static final Block PICKAXE_BLOCK = register(
++        BlockItemIds.PICKAXE_BLOCK,
++        PickaxeBlock::new,
++        BlockBehaviour.Properties.of().mapColor(MapColor.STONE).instrument(NoteBlockInstrument.BASEDRUM).requiresCorrectToolForDrops().strength(3.5F)
++    );
++    public static final Block PLACE_BLOCK = register(
++        BlockItemIds.PLACE_BLOCK,
++        PlaceBlock::new,
++        BlockBehaviour.Properties.of().mapColor(MapColor.STONE).instrument(NoteBlockInstrument.BASEDRUM).requiresCorrectToolForDrops().strength(3.5F)
++    );
+ 
+     private static ToIntFunction<BlockState> litBlockEmission(final int lightEmission) {
+         return state -> state.getValue(BlockStateProperties.LIT) ? lightEmission : 0;
+diff --git a/net/minecraft/world/level/block/PickaxeBlock.java b/net/minecraft/world/level/block/PickaxeBlock.java
+new file mode 100644
+index 0000000..0735e69
+--- /dev/null
++++ b/net/minecraft/world/level/block/PickaxeBlock.java
+@@ -0,0 +1,74 @@
++package net.minecraft.world.level.block;
++
++import com.mojang.serialization.MapCodec;
++import net.minecraft.core.BlockPos;
++import net.minecraft.core.Direction;
++import net.minecraft.server.level.ServerLevel;
++import net.minecraft.util.RandomSource;
++import net.minecraft.world.item.context.BlockPlaceContext;
++import net.minecraft.world.level.Level;
++import net.minecraft.world.level.block.state.BlockBehaviour;
++import net.minecraft.world.level.block.state.BlockState;
++import net.minecraft.world.level.block.state.StateDefinition;
++import net.minecraft.world.level.block.state.properties.BlockStateProperties;
++import net.minecraft.world.level.block.state.properties.BooleanProperty;
++import net.minecraft.world.level.redstone.Orientation;
++import org.jspecify.annotations.Nullable;
++
++public class PickaxeBlock extends DirectionalBlock {
++    public static final MapCodec<PickaxeBlock> CODEC = simpleCodec(PickaxeBlock::new);
++    public static final BooleanProperty TRIGGERED = BlockStateProperties.TRIGGERED;
++
++    @Override
++    public MapCodec<PickaxeBlock> codec() {
++        return CODEC;
++    }
++
++    public PickaxeBlock(final BlockBehaviour.Properties properties) {
++        super(properties);
++        this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(TRIGGERED, false));
++    }
++
++    @Override
++    protected void createBlockStateDefinition(final StateDefinition.Builder<Block, BlockState> builder) {
++        builder.add(FACING, TRIGGERED);
++    }
++
++    @Override
++    public BlockState getStateForPlacement(final BlockPlaceContext context) {
++        return this.defaultBlockState().setValue(FACING, context.getNearestLookingDirection().getOpposite());
++    }
++
++    @Override
++    protected void neighborChanged(
++        final BlockState state, final Level level, final BlockPos pos, final Block block, final @Nullable Orientation orientation, final boolean movedByPiston
++    ) {
++        if (!org.leavesmc.leaves.LeavesConfig.modify.aprilFools.pickaxeBlock) {
++            return;
++        }
++        boolean powered = level.hasNeighborSignal(pos) || level.hasNeighborSignal(pos.above());
++        boolean triggered = state.getValue(TRIGGERED);
++        if (powered && !triggered) {
++            level.scheduleTick(pos, this, 1);
++            level.setBlock(pos, state.setValue(TRIGGERED, true), Block.UPDATE_CLIENTS);
++        } else if (!powered && triggered) {
++            level.setBlock(pos, state.setValue(TRIGGERED, false), Block.UPDATE_CLIENTS);
++        }
++    }
++
++    @Override
++    protected void tick(final BlockState state, final ServerLevel level, final BlockPos pos, final RandomSource random) {
++        if (!org.leavesmc.leaves.LeavesConfig.modify.aprilFools.pickaxeBlock) {
++            return;
++        }
++        BlockPos targetPos = pos.relative(state.getValue(FACING));
++        BlockState targetState = level.getBlockState(targetPos);
++        if (targetState.isAir()) {
++            return;
++        }
++        if (!org.leavesmc.leaves.LeavesConfig.modify.aprilFools.pickaxeBlockBreakUnbreakable && !targetState.isDestroyable()) {
++            return;
++        }
++        level.destroyBlock(targetPos, org.leavesmc.leaves.LeavesConfig.modify.aprilFools.useSurvivalDrops, null);
++    }
++}
+diff --git a/net/minecraft/world/level/block/PlaceBlock.java b/net/minecraft/world/level/block/PlaceBlock.java
+new file mode 100644
+index 0000000..3e1e180
+--- /dev/null
++++ b/net/minecraft/world/level/block/PlaceBlock.java
+@@ -0,0 +1,155 @@
++package net.minecraft.world.level.block;
++
++import com.mojang.serialization.MapCodec;
++import net.minecraft.core.BlockPos;
++import net.minecraft.core.Direction;
++import net.minecraft.server.level.ServerLevel;
++import net.minecraft.util.RandomSource;
++import net.minecraft.world.Container;
++import net.minecraft.world.InteractionResult;
++import net.minecraft.world.InteractionHand;
++import net.minecraft.world.entity.item.ItemEntity;
++import net.minecraft.world.item.BlockItem;
++import net.minecraft.world.item.Item;
++import net.minecraft.world.item.BlockItem;
++import net.minecraft.world.item.ItemStack;
++import net.minecraft.world.item.context.BlockPlaceContext;
++import net.minecraft.world.item.context.UseOnContext;
++import net.minecraft.world.level.Level;
++import net.minecraft.world.level.block.entity.HopperBlockEntity;
++import net.minecraft.world.level.entity.EntityTypeTest;
++import net.minecraft.world.level.block.state.BlockBehaviour;
++import net.minecraft.world.level.block.state.BlockState;
++import net.minecraft.world.level.block.state.StateDefinition;
++import net.minecraft.world.level.block.state.properties.BlockStateProperties;
++import net.minecraft.world.level.block.state.properties.BooleanProperty;
++import net.minecraft.world.level.redstone.Orientation;
++import net.minecraft.world.phys.AABB;
++import net.minecraft.world.phys.BlockHitResult;
++import net.minecraft.world.phys.Vec3;
++import org.jspecify.annotations.Nullable;
++
++public class PlaceBlock extends DirectionalBlock {
++    public static final MapCodec<PlaceBlock> CODEC = simpleCodec(PlaceBlock::new);
++    public static final BooleanProperty TRIGGERED = BlockStateProperties.TRIGGERED;
++
++    @Override
++    public MapCodec<PlaceBlock> codec() {
++        return CODEC;
++    }
++
++    public PlaceBlock(final BlockBehaviour.Properties properties) {
++        super(properties);
++        this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(TRIGGERED, false));
++    }
++
++    @Override
++    protected void createBlockStateDefinition(final StateDefinition.Builder<Block, BlockState> builder) {
++        builder.add(FACING, TRIGGERED);
++    }
++
++    @Override
++    public BlockState getStateForPlacement(final BlockPlaceContext context) {
++        return this.defaultBlockState().setValue(FACING, context.getNearestLookingDirection().getOpposite());
++    }
++
++    @Override
++    protected void neighborChanged(
++        final BlockState state, final Level level, final BlockPos pos, final Block block, final @Nullable Orientation orientation, final boolean movedByPiston
++    ) {
++        if (!org.leavesmc.leaves.LeavesConfig.modify.aprilFools.placeBlock) {
++            return;
++        }
++        boolean powered = level.hasNeighborSignal(pos) || level.hasNeighborSignal(pos.above());
++        boolean triggered = state.getValue(TRIGGERED);
++        if (powered && !triggered) {
++            level.scheduleTick(pos, this, 1);
++            level.setBlock(pos, state.setValue(TRIGGERED, true), Block.UPDATE_CLIENTS);
++        } else if (!powered && triggered) {
++            level.setBlock(pos, state.setValue(TRIGGERED, false), Block.UPDATE_CLIENTS);
++        }
++    }
++
++    @Override
++    protected void tick(final BlockState state, final ServerLevel level, final BlockPos pos, final RandomSource random) {
++        if (!org.leavesmc.leaves.LeavesConfig.modify.aprilFools.placeBlock) {
++            return;
++        }
++        Direction facing = state.getValue(FACING);
++        BlockPos sourcePos = pos.relative(facing.getOpposite());
++        Container sourceContainer = HopperBlockEntity.getContainerAt(level, sourcePos);
++        if (sourceContainer != null) {
++            this.tryPlaceFromContainer(level, pos, facing, sourceContainer);
++        } else if (org.leavesmc.leaves.LeavesConfig.modify.aprilFools.placeBlockConsumeItemEntities) {
++            ItemEntity sourceItemEntity = this.findNearbyBlockItemEntity(level, sourcePos);
++            if (sourceItemEntity != null) {
++                this.tryPlaceFromEntity(level, pos, facing, sourceItemEntity);
++            }
++        }
++    }
++
++    private void tryPlaceFromContainer(final ServerLevel level, final BlockPos pos, final Direction facing, final Container container) {
++        for (int i = 0; i < container.getContainerSize(); i++) {
++            ItemStack stack = container.getItem(i);
++            if (stack.isEmpty() || !(stack.getItem() instanceof BlockItem)) {
++                continue;
++            }
++
++            ItemStack single = stack.copyWithCount(1);
++            if (this.tryPlace(level, pos, facing, single)) {
++                stack.shrink(1);
++                container.setChanged();
++                return;
++            }
++        }
++    }
++
++    private void tryPlaceFromEntity(final ServerLevel level, final BlockPos pos, final Direction facing, final ItemEntity itemEntity) {
++        ItemStack stack = itemEntity.getItem();
++        if (stack.isEmpty() || !(stack.getItem() instanceof BlockItem)) {
++            return;
++        }
++
++        if (this.tryPlace(level, pos, facing, stack) && stack.isEmpty()) {
++            itemEntity.discard(org.bukkit.event.entity.EntityRemoveEvent.Cause.PICKUP);
++        }
++    }
++
++    private boolean tryPlace(final ServerLevel level, final BlockPos pos, final Direction facing, final ItemStack stack) {
++        Item item = stack.getItem();
++        if (!(item instanceof BlockItem blockItem)) {
++            return false;
++        }
++
++        Block sourceBlock = Block.byItem(item);
++        if (sourceBlock == null || sourceBlock == this || sourceBlock == asBlock()) {
++            return false;
++        }
++
++        BlockPos targetPos = pos.relative(facing);
++        Vec3 clickLocation = Vec3.atCenterOf(targetPos)
++            .subtract(facing.getStepX() * 0.5D, facing.getStepY() * 0.5D, facing.getStepZ() * 0.5D);
++        BlockHitResult hitResult = new BlockHitResult(clickLocation, facing, targetPos.relative(facing.getOpposite()), false);
++        UseOnContext useOnContext = new UseOnContext(level, null, InteractionHand.MAIN_HAND, stack, hitResult);
++        BlockPlaceContext placeContext = blockItem.updatePlacementContext(new BlockPlaceContext(useOnContext));
++        if (placeContext == null) {
++            return false;
++        }
++
++        InteractionResult result = blockItem.place(placeContext);
++        return result.consumesAction();
++    }
++
++    private ItemEntity findNearbyBlockItemEntity(final ServerLevel level, final BlockPos pos) {
++        AABB searchBox = new AABB(pos).inflate(1.5D);
++        for (ItemEntity itemEntity : level.getEntities(EntityTypeTest.forClass(ItemEntity.class), searchBox, entity -> true)) {
++            ItemStack stack = itemEntity.getItem();
++            Item item = stack.getItem();
++            if (!stack.isEmpty() && item instanceof BlockItem) {
++                return itemEntity;
++            }
++        }
++
++        return null;
++    }
++}
+
+

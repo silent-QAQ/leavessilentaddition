@@ -1,5 +1,6 @@
 pluginManagement {
     repositories {
+        maven(rootDir.resolve("local-maven"))
         gradlePluginPortal()
         maven("https://repo.leavesmc.org/snapshots/")
         maven("https://repo.papermc.io/repository/maven-public/")

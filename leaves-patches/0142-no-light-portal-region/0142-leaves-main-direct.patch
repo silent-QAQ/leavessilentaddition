@@ -1,0 +1,282 @@
+diff --git a/leaves-server/src/main/java/org/leavesmc/leaves/LeavesConfig.java b/leaves-server/src/main/java/org/leavesmc/leaves/LeavesConfig.java
+index 03deb42..d1f85f1 100644
+--- a/leaves-server/src/main/java/org/leavesmc/leaves/LeavesConfig.java
++++ b/leaves-server/src/main/java/org/leavesmc/leaves/LeavesConfig.java
+@@ -17,6 +17,7 @@ import org.leavesmc.leaves.bot.BotList;
+ import org.leavesmc.leaves.bot.BotInventoryGui;
+ import org.leavesmc.leaves.bot.ServerBot;
+ import org.leavesmc.leaves.command.bot.BotCommand;
++import org.leavesmc.leaves.command.NoLightCommand;
+ import org.leavesmc.leaves.command.bot.PlayerCommand;
+ import org.leavesmc.leaves.command.bot.TpbCommand;
+ import org.leavesmc.leaves.command.leaves.LeavesCommand;
+@@ -102,6 +103,7 @@ public final class LeavesConfig {
+         LeavesCommand.INSTANCE.register();
+         PlayerCommand.INSTANCE.register();
+         TpbCommand.INSTANCE.register();
++        NoLightCommand.INSTANCE.register();
+         IllegalItemRecipeHelper.reloadRecipes();
+     }
+ 
+diff --git a/leaves-server/src/main/java/org/leavesmc/leaves/command/NoLightCommand.java b/leaves-server/src/main/java/org/leavesmc/leaves/command/NoLightCommand.java
+new file mode 100644
+index 0000000..a1032ae
+--- /dev/null
++++ b/leaves-server/src/main/java/org/leavesmc/leaves/command/NoLightCommand.java
+@@ -0,0 +1,134 @@
++package org.leavesmc.leaves.command;
++
++import ca.spottedleaf.moonrise.patches.starlight.light.StarLightLightingProvider;
++import com.mojang.brigadier.arguments.BoolArgumentType;
++import com.mojang.brigadier.arguments.IntegerArgumentType;
++import io.papermc.paper.FeatureHooks;
++import io.papermc.paper.command.brigadier.CommandSourceStack;
++import net.minecraft.server.level.ServerLevel;
++import net.minecraft.server.level.ServerPlayer;
++import net.minecraft.server.level.ThreadedLevelLightEngine;
++import net.minecraft.world.level.ChunkPos;
++import net.minecraft.world.level.chunk.LevelChunk;
++import org.bukkit.craftbukkit.entity.CraftPlayer;
++import org.bukkit.entity.Player;
++import org.jetbrains.annotations.NotNull;
++import org.leavesmc.leaves.util.PortalNoLightSavedData;
++
++import java.util.Set;
++
++import static net.kyori.adventure.text.Component.text;
++import static net.kyori.adventure.text.format.NamedTextColor.GRAY;
++import static net.kyori.adventure.text.format.NamedTextColor.GREEN;
++import static net.kyori.adventure.text.format.NamedTextColor.RED;
++import static net.kyori.adventure.text.format.NamedTextColor.YELLOW;
++
++public final class NoLightCommand extends RootNode {
++
++    public static final NoLightCommand INSTANCE = new NoLightCommand();
++    public static final String PERMISSION = "leaves.command.nolight";
++
++    private NoLightCommand() {
++        super("nolight", PERMISSION);
++        children(X1Node::new);
++    }
++
++    private static void refreshRegion(ServerLevel level, Set<ChunkPos> chunks) {
++        ThreadedLevelLightEngine lightEngine = level.getChunkSource().getLightEngine();
++        ((StarLightLightingProvider) lightEngine).starlight$serverRelightChunks(chunks, pos -> {
++            LevelChunk chunk = level.getChunkSource().getChunk(pos.x(), pos.z(), false);
++            if (chunk != null) {
++                FeatureHooks.sendChunkRefreshPackets(level.getChunkSource().chunkMap.getPlayers(pos, false), chunk);
++            }
++        }, ignored -> {});
++    }
++
++    private static final class X1Node extends ArgumentNode<Integer> {
++        private X1Node() {
++            super("x1", IntegerArgumentType.integer());
++            children(Y1Node::new);
++        }
++    }
++
++    private static final class Y1Node extends ArgumentNode<Integer> {
++        private Y1Node() {
++            super("y1", IntegerArgumentType.integer());
++            children(Z1Node::new);
++        }
++    }
++
++    private static final class Z1Node extends ArgumentNode<Integer> {
++        private Z1Node() {
++            super("z1", IntegerArgumentType.integer());
++            children(X2Node::new);
++        }
++    }
++
++    private static final class X2Node extends ArgumentNode<Integer> {
++        private X2Node() {
++            super("x2", IntegerArgumentType.integer());
++            children(Y2Node::new);
++        }
++    }
++
++    private static final class Y2Node extends ArgumentNode<Integer> {
++        private Y2Node() {
++            super("y2", IntegerArgumentType.integer());
++            children(Z2Node::new);
++        }
++    }
++
++    private static final class Z2Node extends ArgumentNode<Integer> {
++        private Z2Node() {
++            super("z2", IntegerArgumentType.integer());
++            children(DisabledNode::new);
++        }
++    }
++
++    private static final class DisabledNode extends ArgumentNode<Boolean> {
++        private DisabledNode() {
++            super("disabled", BoolArgumentType.bool());
++        }
++
++        @Override
++        protected boolean execute(@NotNull CommandContext context) {
++            if (!(context.getSender() instanceof Player player)) {
++                context.getSender().sendMessage(text("Only players can run /nolight", RED));
++                return false;
++            }
++
++            ServerPlayer serverPlayer = ((CraftPlayer) player).getHandle();
++            ServerLevel level = serverPlayer.level();
++            int minBuildHeight = level.getMinY();
++            int maxBuildHeight = level.getMaxY();
++            int y1 = context.getInteger("y1");
++            int y2 = context.getInteger("y2");
++            if (y1 < minBuildHeight || y1 > maxBuildHeight || y2 < minBuildHeight || y2 > maxBuildHeight) {
++                context.getSender().sendMessage(text("Y is out of build height range: " + minBuildHeight + " ~ " + maxBuildHeight, RED));
++                return false;
++            }
++
++            net.minecraft.core.BlockPos first = new net.minecraft.core.BlockPos(context.getInteger("x1"), y1, context.getInteger("z1"));
++            net.minecraft.core.BlockPos second = new net.minecraft.core.BlockPos(context.getInteger("x2"), y2, context.getInteger("z2"));
++            boolean disabled = context.getBoolean("disabled");
++            PortalNoLightSavedData data = PortalNoLightSavedData.get(level);
++            int changed = data.setRegion(first, second, disabled);
++            if (changed == 0) {
++                context.getSender().sendMessage(text(disabled ? "That region is already no-light" : "That region has no saved no-light rule", YELLOW));
++                return true;
++            }
++
++            refreshRegion(level, data.getTouchedChunks(first, second));
++            context.getSender().sendMessage(
++                text(disabled ? "Disabled Nether portal and End portal light in region" : "Restored Nether portal and End portal light in region", GREEN)
++                    .append(text(", saved regions: " + data.getRegionCount(), GRAY))
++            );
++            return true;
++        }
++    }
++
++    @Override
++    public boolean requires(@NotNull CommandSourceStack source) {
++        return hasPermission(source.getSender(), "use", PERMISSION) || source.getSender().hasPermission(PERMISSION);
++    }
++}
+diff --git a/leaves-server/src/main/java/org/leavesmc/leaves/util/PortalNoLightSavedData.java b/leaves-server/src/main/java/org/leavesmc/leaves/util/PortalNoLightSavedData.java
+new file mode 100644
+index 0000000..c153d09
+--- /dev/null
++++ b/leaves-server/src/main/java/org/leavesmc/leaves/util/PortalNoLightSavedData.java
+@@ -0,0 +1,116 @@
++package org.leavesmc.leaves.util;
++
++import com.mojang.serialization.Codec;
++import com.mojang.serialization.codecs.RecordCodecBuilder;
++import net.minecraft.core.BlockPos;
++import net.minecraft.resources.Identifier;
++import net.minecraft.server.level.ServerLevel;
++import net.minecraft.util.datafix.DataFixTypes;
++import net.minecraft.world.level.ChunkPos;
++import net.minecraft.world.level.saveddata.SavedData;
++import net.minecraft.world.level.saveddata.SavedDataType;
++import org.jetbrains.annotations.NotNull;
++
++import java.util.ArrayList;
++import java.util.LinkedHashSet;
++import java.util.List;
++import java.util.Set;
++
++public final class PortalNoLightSavedData extends SavedData {
++
++    private static final Codec<NoLightBox> BOX_CODEC = RecordCodecBuilder.create(instance -> instance.group(
++        Codec.INT.fieldOf("min_x").forGetter(NoLightBox::minX),
++        Codec.INT.fieldOf("min_y").forGetter(NoLightBox::minY),
++        Codec.INT.fieldOf("min_z").forGetter(NoLightBox::minZ),
++        Codec.INT.fieldOf("max_x").forGetter(NoLightBox::maxX),
++        Codec.INT.fieldOf("max_y").forGetter(NoLightBox::maxY),
++        Codec.INT.fieldOf("max_z").forGetter(NoLightBox::maxZ)
++    ).apply(instance, NoLightBox::new));
++    private static final Codec<PortalNoLightSavedData> CODEC = BOX_CODEC.listOf()
++        .fieldOf("regions")
++        .codec()
++        .xmap(PortalNoLightSavedData::new, data -> data.regions);
++    public static final SavedDataType<PortalNoLightSavedData> TYPE = new SavedDataType<>(
++        Identifier.fromNamespaceAndPath("leaves", "portal_no_light"),
++        PortalNoLightSavedData::new,
++        CODEC,
++        DataFixTypes.NONE
++    );
++
++    private final List<NoLightBox> regions;
++
++    public PortalNoLightSavedData() {
++        this(new ArrayList<>());
++    }
++
++    private PortalNoLightSavedData(List<NoLightBox> regions) {
++        this.regions = new ArrayList<>(regions);
++    }
++
++    public static @NotNull PortalNoLightSavedData get(@NotNull ServerLevel level) {
++        return level.getDataStorage().computeIfAbsent(TYPE);
++    }
++
++    public boolean isPortalLightDisabled(@NotNull BlockPos pos) {
++        for (NoLightBox region : this.regions) {
++            if (region.contains(pos)) {
++                return true;
++            }
++        }
++        return false;
++    }
++
++    public int setRegion(@NotNull BlockPos first, @NotNull BlockPos second, boolean disabled) {
++        NoLightBox target = NoLightBox.from(first, second);
++        boolean changed;
++        if (disabled) {
++            changed = !this.regions.contains(target) && this.regions.add(target);
++        } else {
++            changed = this.regions.remove(target);
++        }
++        if (changed) {
++            this.setDirty();
++        }
++        return changed ? 1 : 0;
++    }
++
++    public int getRegionCount() {
++        return this.regions.size();
++    }
++
++    public Set<ChunkPos> getTouchedChunks(@NotNull BlockPos first, @NotNull BlockPos second) {
++        NoLightBox box = NoLightBox.from(first, second);
++        Set<ChunkPos> chunks = new LinkedHashSet<>();
++        for (int chunkX = SectionCoord.blockToSectionCoord(box.minX); chunkX <= SectionCoord.blockToSectionCoord(box.maxX); chunkX++) {
++            for (int chunkZ = SectionCoord.blockToSectionCoord(box.minZ); chunkZ <= SectionCoord.blockToSectionCoord(box.maxZ); chunkZ++) {
++                chunks.add(new ChunkPos(chunkX, chunkZ));
++            }
++        }
++        return chunks;
++    }
++
++    private record NoLightBox(int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
++        private static NoLightBox from(BlockPos first, BlockPos second) {
++            return new NoLightBox(
++                Math.min(first.getX(), second.getX()),
++                Math.min(first.getY(), second.getY()),
++                Math.min(first.getZ(), second.getZ()),
++                Math.max(first.getX(), second.getX()),
++                Math.max(first.getY(), second.getY()),
++                Math.max(first.getZ(), second.getZ())
++            );
++        }
++
++        private boolean contains(BlockPos pos) {
++            return pos.getX() >= this.minX && pos.getX() <= this.maxX
++                && pos.getY() >= this.minY && pos.getY() <= this.maxY
++                && pos.getZ() >= this.minZ && pos.getZ() <= this.maxZ;
++        }
++    }
++
++    private static final class SectionCoord {
++        private static int blockToSectionCoord(int coord) {
++            return coord >> 4;
++        }
++    }
++}

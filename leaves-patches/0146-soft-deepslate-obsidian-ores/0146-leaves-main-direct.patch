@@ -1,0 +1,20 @@
+diff --git a/leaves-server/src/main/java/org/leavesmc/leaves/LeavesConfig.java b/leaves-server/src/main/java/org/leavesmc/leaves/LeavesConfig.java
+index 03deb42..937d02a 100644
+--- a/leaves-server/src/main/java/org/leavesmc/leaves/LeavesConfig.java
++++ b/leaves-server/src/main/java/org/leavesmc/leaves/LeavesConfig.java
+@@ -680,6 +680,15 @@ public final class LeavesConfig {
+         @GlobalConfig("player-drop-head")
+         public boolean playerDropHead = false;
+ 
++        @GlobalConfig("soft-deepslate")
++        public boolean softDeepslate = false;
++
++        @GlobalConfig("soft-obsidian")
++        public boolean softObsidian = false;
++
++        @GlobalConfig("soft-ores")
++        public boolean softOres = false;
++
+         @GlobalConfig("despawn-enderman-with-block")
+         public boolean despawnEndermanWithBlock = false;
+ 

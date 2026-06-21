@@ -1,0 +1,69 @@
+diff --git a/net/minecraft/world/entity/monster/Creeper.java b/net/minecraft/world/entity/monster/Creeper.java
+index 4a90294..6ef3f3b 100644
+--- a/net/minecraft/world/entity/monster/Creeper.java
++++ b/net/minecraft/world/entity/monster/Creeper.java
+@@ -54,7 +54,7 @@ public class Creeper extends Monster {
+     public int swell;
+     public int maxSwell = 30;
+     public int explosionRadius = 3;
+-    private boolean droppedSkulls;
++    public boolean droppedSkulls; // Leaves - 26.2 dropped AT
+     public @Nullable Entity entityIgniter; // CraftBukkit
+@@ -171,10 +171,12 @@ public class Creeper extends Monster {
+ 
+     @Override
+     public boolean killedEntityPreEvent(final ServerLevel level, final LivingEntity entity, final DamageSource source) { // Paper
+-        if (this.shouldDropLoot(level) && this.isPowered() && !this.droppedSkulls) {
++        if (this.shouldDropLoot(level) && this.isPowered() && (!this.droppedSkulls || org.leavesmc.leaves.LeavesConfig.modify.superChargedCreeper)) {
+             entity.dropFromLootTable(level, source, false, BuiltInLootTables.CHARGED_CREEPER, itemStack -> {
+                 entity.spawnAtLocation(level, itemStack);
+-                entity.postDeathEventTasks.add(() -> this.droppedSkulls = true); // Paper
++                if (!org.leavesmc.leaves.LeavesConfig.modify.superChargedCreeper) {
++                    entity.postDeathEventTasks.add(() -> this.droppedSkulls = true); // Paper
++                }
+             });
+         }
+diff --git a/net/minecraft/world/entity/player/Player.java b/net/minecraft/world/entity/player/Player.java
+index 5d4b3ed..d3e47db 100644
+--- a/net/minecraft/world/entity/player/Player.java
++++ b/net/minecraft/world/entity/player/Player.java
+@@ -2235,6 +2235,18 @@ public abstract class Player extends Avatar implements ContainerUser {
+         return ResolvableProfile.createResolved(this.gameProfile);
+     }
+ 
++    @Override
++    protected void dropCustomDeathLoot(final ServerLevel level, final DamageSource source, final boolean killedByPlayer) {
++        super.dropCustomDeathLoot(level, source, killedByPlayer);
++        if (org.leavesmc.leaves.LeavesConfig.modify.playerDropHead
++            && source.getEntity() instanceof net.minecraft.world.entity.monster.Creeper creeper
++            && creeper.isPowered()) {
++            ItemStack playerHead = new ItemStack(Items.PLAYER_HEAD);
++            playerHead.set(DataComponents.PROFILE, this.getProfile());
++            this.spawnAtLocation(level, playerHead);
++        }
++    }
++
+     @Override
+     public DamageSource createDamageSource() {
+         return this.damageSources().playerAttack(this);
+diff --git a/net/minecraft/world/entity/monster/skeleton/Skeleton.java b/net/minecraft/world/entity/monster/skeleton/Skeleton.java
+index f23ffcb..34d9d01 100644
+--- a/net/minecraft/world/entity/monster/skeleton/Skeleton.java
++++ b/net/minecraft/world/entity/monster/skeleton/Skeleton.java
+@@ -131,4 +131,17 @@ public class Skeleton extends AbstractSkeleton {
+     protected SoundEvent getStepSound() {
+         return SoundEvents.SKELETON_STEP;
+     }
++
++    @Override
++    protected void dropCustomDeathLoot(final net.minecraft.server.level.ServerLevel level, final DamageSource source, final boolean playerKilled) {
++        super.dropCustomDeathLoot(level, source, playerKilled);
++        if (!org.leavesmc.leaves.LeavesConfig.modify.superChargedCreeper
++            && source.getEntity() instanceof net.minecraft.world.entity.monster.Creeper creeper
++            && creeper.isPowered()
++            && !creeper.droppedSkulls) {
++            creeper.droppedSkulls = true;
++            this.spawnAtLocation(level, net.minecraft.world.item.Items.SKELETON_SKULL);
++        }
++    }
+ }

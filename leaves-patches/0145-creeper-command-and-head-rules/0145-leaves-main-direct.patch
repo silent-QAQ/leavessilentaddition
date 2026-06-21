@@ -1,0 +1,122 @@
+diff --git a/leaves-server/src/main/java/org/leavesmc/leaves/LeavesConfig.java b/leaves-server/src/main/java/org/leavesmc/leaves/LeavesConfig.java
+index 03deb42..4f4e40a 100644
+--- a/leaves-server/src/main/java/org/leavesmc/leaves/LeavesConfig.java
++++ b/leaves-server/src/main/java/org/leavesmc/leaves/LeavesConfig.java
+@@ -16,7 +16,8 @@ import org.jetbrains.annotations.NotNull;
+ import org.leavesmc.leaves.bot.BotList;
+ import org.leavesmc.leaves.bot.BotInventoryGui;
+ import org.leavesmc.leaves.bot.ServerBot;
++import org.leavesmc.leaves.command.CreeperCommand;
+ import org.leavesmc.leaves.command.bot.BotCommand;
+ import org.leavesmc.leaves.command.bot.PlayerCommand;
+ import org.leavesmc.leaves.command.bot.TpbCommand;
+@@ -102,6 +103,7 @@ public final class LeavesConfig {
+         LeavesCommand.INSTANCE.register();
+         PlayerCommand.INSTANCE.register();
+         TpbCommand.INSTANCE.register();
++        CreeperCommand.INSTANCE.register();
+         IllegalItemRecipeHelper.reloadRecipes();
+     }
+@@ -658,6 +660,31 @@ public final class LeavesConfig {
+         @GlobalConfig("disable-check-out-of-order-command")
+         public boolean disableCheckOutOfOrderCommand = false;
+ 
++        @GlobalConfig(value = "command-creeper", validator = CommandCreeperValidator.class)
++        public String commandCreeper = "false";
++
++        private static class CommandCreeperValidator extends StringConfigValidator {
++            @Override
++            public void verify(String old, String value) throws IllegalArgumentException {
++                if (value == null || value.isBlank()) {
++                    throw new IllegalArgumentException("command-creeper cannot be blank");
++                }
++                if (old != null && !old.equals(value)) {
++                    org.leavesmc.leaves.command.RootNode.reloadLeavesCommands();
++                }
++            }
++
++            @Override
++            public List<String> valueSuggest() {
++                return List.of("false", "true", "leaves.command.creeper");
++            }
++        }
++
++        public boolean isCommandCreeperEnabled() {
++            return !"false".equalsIgnoreCase(this.commandCreeper);
++        }
++
++        @GlobalConfig("super-charged-creeper")
++        public boolean superChargedCreeper = false;
++        @GlobalConfig("player-drop-head")
++        public boolean playerDropHead = false;
+         @GlobalConfig("despawn-enderman-with-block")
+         public boolean despawnEndermanWithBlock = false;
+diff --git a/leaves-server/src/main/java/org/leavesmc/leaves/command/CreeperCommand.java b/leaves-server/src/main/java/org/leavesmc/leaves/command/CreeperCommand.java
+new file mode 100644
+index 0000000..72c3d34
+--- /dev/null
++++ b/leaves-server/src/main/java/org/leavesmc/leaves/command/CreeperCommand.java
+@@ -0,0 +1,61 @@
++package org.leavesmc.leaves.command;
++
++import com.mojang.brigadier.arguments.FloatArgumentType;
++import com.mojang.brigadier.exceptions.CommandSyntaxException;
++import io.papermc.paper.command.brigadier.CommandSourceStack;
++import io.papermc.paper.command.brigadier.argument.ArgumentTypes;
++import io.papermc.paper.command.brigadier.argument.resolvers.selector.PlayerSelectorArgumentResolver;
++import net.minecraft.server.level.ServerPlayer;
++import net.minecraft.world.level.Level;
++import org.bukkit.craftbukkit.entity.CraftPlayer;
++import org.jetbrains.annotations.NotNull;
++
++import static net.kyori.adventure.text.Component.text;
++import static net.kyori.adventure.text.format.NamedTextColor.GREEN;
++import static net.kyori.adventure.text.format.NamedTextColor.RED;
++
++public final class CreeperCommand extends RootNode {
++
++    public static final CreeperCommand INSTANCE = new CreeperCommand();
++    public static final String PERMISSION = "leaves.command.creeper";
++
++    private CreeperCommand() {
++        super("creeper", PERMISSION);
++        children(TargetNode::new);
++    }
++
++    @Override
++    public boolean requires(@NotNull CommandSourceStack source) {
++        return org.leavesmc.leaves.LeavesConfig.modify.isCommandCreeperEnabled()
++            && ("true".equalsIgnoreCase(org.leavesmc.leaves.LeavesConfig.modify.commandCreeper)
++                ? source.getSender().isOp()
++                : source.getSender().hasPermission(org.leavesmc.leaves.LeavesConfig.modify.commandCreeper));
++    }
++
++    private static boolean explode(CommandContext context, ServerPlayer target, float power) {
++        if (power <= 0.0F) {
++            context.getSender().sendMessage(text("爆炸威力必须大于 0", RED));
++            return false;
++        }
++
++        target.level().explode(null, target.getX(), target.getY(), target.getZ(), power, false, Level.ExplosionInteraction.NONE);
++        context.getSender().sendMessage(text("已在 " + target.getScoreboardName() + " 周围制造苦力怕爆炸", GREEN));
++        return true;
++    }
++
++    private static final class TargetNode extends ArgumentNode<PlayerSelectorArgumentResolver> {
++        private TargetNode() {
++            super("target", ArgumentTypes.player());
++            children(PowerNode::new);
++        }
++
++        @Override
++        protected boolean execute(@NotNull CommandContext context) throws CommandSyntaxException {
++            return explode(context, ((CraftPlayer) context.getArgument(TargetNode.class).resolve(context.getSource()).getFirst()).getHandle(), 3.0F);
++        }
++    }
++
++    private static final class PowerNode extends ArgumentNode<Float> {
++        private PowerNode() {
++            super("power", FloatArgumentType.floatArg(0.1F, 32.0F));
++        }
++    }
++}

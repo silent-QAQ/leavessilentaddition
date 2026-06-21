@@ -1,0 +1,11 @@
+diff --git a/net/minecraft/world/entity/monster/cubemob/SulfurCube.java b/net/minecraft/world/entity/monster/cubemob/SulfurCube.java
+index 1856b05..f3b5f67 100644
+--- a/net/minecraft/world/entity/monster/cubemob/SulfurCube.java
++++ b/net/minecraft/world/entity/monster/cubemob/SulfurCube.java
+@@ -684,7 +684,7 @@ public class SulfurCube extends AbstractCubeMob implements Bucketable, Shearable
+ 
+     @Override
+     protected boolean canDispenserEquipIntoSlot(final EquipmentSlot slot) {
+-        return slot == EquipmentSlot.BODY;
++        return org.leavesmc.leaves.LeavesConfig.modify.restoreSulfurCubeDispenserEquipBug && slot == EquipmentSlot.BODY;
+     }

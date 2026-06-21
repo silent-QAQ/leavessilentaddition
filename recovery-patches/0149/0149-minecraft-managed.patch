@@ -1,0 +1,21 @@
+diff --git a/net/minecraft/world/entity/vehicle/boat/AbstractBoat.java b/net/minecraft/world/entity/vehicle/boat/AbstractBoat.java
+index 3fcd534..12a27a9 100644
+--- a/net/minecraft/world/entity/vehicle/boat/AbstractBoat.java
++++ b/net/minecraft/world/entity/vehicle/boat/AbstractBoat.java
+@@ -410,6 +410,16 @@ public abstract class AbstractBoat extends VehicleEntity implements Leashable {
+         return new Vec3(0.0, 0.88F * this.getBbHeight(), 0.64F * this.getBbWidth());
+     }
+ 
++    @Override
++    public double leashElasticDistance() {
++        return org.leavesmc.leaves.LeavesConfig.modify.boatLeashElasticDistance;
++    }
++
++    @Override
++    public double leashSnapDistance() {
++        return org.leavesmc.leaves.LeavesConfig.modify.boatLeashSnapDistance;
++    }
++
+     @Override
+     public boolean supportQuadLeash() {
+         return true;

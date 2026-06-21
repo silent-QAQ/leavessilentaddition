@@ -1,0 +1,13 @@
+diff --git a/net/minecraft/world/level/block/WitherRoseBlock.java b/net/minecraft/world/level/block/WitherRoseBlock.java
+index 6c9d309..0b1deaa 100644
+--- a/net/minecraft/world/level/block/WitherRoseBlock.java
++++ b/net/minecraft/world/level/block/WitherRoseBlock.java
+@@ -44,7 +44,7 @@ public class WitherRoseBlock extends FlowerBlock {
+ 
+     @Override
+     protected boolean mayPlaceOn(final BlockState state, final BlockGetter level, final BlockPos pos) {
+-        return state.is(BlockTags.SUPPORTS_WITHER_ROSE);
++        return super.mayPlaceOn(state, level, pos) || state.is(BlockTags.SUPPORTS_WITHER_ROSE);
+     }
+ 
+     @Override

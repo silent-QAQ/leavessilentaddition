@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "C": "minecraft:cobblestone",
+    "H": "minecraft:hopper",
+    "R": "minecraft:redstone",
+    "B": "minecraft:bow"
+  },
+  "pattern": [
+    "CHC",
+    "CRC",
+    "CBC"
+  ],
+  "result": {
+    "id": "aprilfools:place_block"
+  }
+}

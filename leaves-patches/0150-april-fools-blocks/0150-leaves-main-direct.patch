@@ -1,0 +1,463 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Codex <codex@openai>
+Date: Sun, 21 Jun 2026 21:31:00 +0800
+Subject: [PATCH] Add April Fools config and protocol
+
+diff --git a/leaves-server/src/main/java/org/leavesmc/leaves/LeavesConfig.java b/leaves-server/src/main/java/org/leavesmc/leaves/LeavesConfig.java
+index 03deb42..871aa1e 100644
+--- a/leaves-server/src/main/java/org/leavesmc/leaves/LeavesConfig.java
++++ b/leaves-server/src/main/java/org/leavesmc/leaves/LeavesConfig.java
+@@ -7,6 +7,7 @@ import net.minecraft.server.MinecraftServer;
+ import net.minecraft.server.level.ServerPlayer;
+ import net.minecraft.world.entity.player.Player;
+ import org.bukkit.Bukkit;
++import org.bukkit.command.CommandSender;
+ import org.bukkit.configuration.MemorySection;
+ import org.bukkit.configuration.file.YamlConfiguration;
+ import org.bukkit.permissions.Permission;
+@@ -37,6 +38,7 @@ import org.leavesmc.leaves.profile.LeavesMinecraftSessionService;
+ import org.leavesmc.leaves.protocol.CarpetServerProtocol.CarpetRule;
+ import org.leavesmc.leaves.protocol.CarpetServerProtocol.CarpetRules;
+ import org.leavesmc.leaves.protocol.PcaSyncProtocol;
++import org.leavesmc.leaves.protocol.aprilfools.AprilFoolsProtocol;
+ import org.leavesmc.leaves.protocol.bladeren.BladerenProtocol.LeavesFeature;
+ import org.leavesmc.leaves.protocol.bladeren.BladerenProtocol.LeavesFeatureSet;
+ import org.leavesmc.leaves.protocol.rei.REIServerProtocol;
+@@ -45,8 +47,8 @@ import org.leavesmc.leaves.protocol.syncmatica.SyncmaticaProtocol;
+ import org.leavesmc.leaves.region.IRegionFileFactory;
+ import org.leavesmc.leaves.region.RegionFileFormat;
+ import org.leavesmc.leaves.region.linear.LinearVersion;
+-import org.leavesmc.leaves.util.LeavesUpdateHelper;
+ import org.leavesmc.leaves.util.IllegalItemRecipeHelper;
++import org.leavesmc.leaves.util.LeavesUpdateHelper;
+ import org.leavesmc.leaves.util.MathUtils;
+ import org.leavesmc.leaves.util.McTechnicalModeHelper;
+ import org.leavesmc.leaves.util.ServerI18nUtil;
+@@ -133,6 +135,10 @@ public final class LeavesConfig {
+     @GlobalConfigCategory("modify")
+     public static class ModifyConfig {
+ 
++        public boolean isCommandCreeperAllowed(@NotNull CommandSender sender) {
++            return sender.hasPermission("leaves.command.creeper");
++        }
++
+         public FakeplayerConfig fakeplayer = new FakeplayerConfig();
+         public IllegalItemRecipesConfig illegalItemRecipes = new IllegalItemRecipesConfig();
+ 
+@@ -520,6 +526,47 @@ public final class LeavesConfig {
+         @GlobalConfig("player-operation-limiter")
+         public boolean playerOperationLimiter = false;
+ 
++        public AprilFoolsConfig aprilFools = new AprilFoolsConfig();
++
++        @GlobalConfigCategory("april-fools")
++        public static class AprilFoolsConfig {
++
++            @GlobalConfig(value = "pickaxe-block", validator = AprilFoolsFeatureValidator.class)
++            public boolean pickaxeBlock = false;
++
++            @GlobalConfig(value = "place-block", validator = AprilFoolsFeatureValidator.class)
++            public boolean placeBlock = false;
++
++            @GlobalConfig(value = "place-block-consume-item-entities", validator = AprilFoolsRuntimeSyncValidator.class)
++            public boolean placeBlockConsumeItemEntities = true;
++
++            @GlobalConfig(value = "pickaxe-block-break-unbreakable", validator = AprilFoolsRuntimeSyncValidator.class)
++            public boolean pickaxeBlockBreakUnbreakable = true;
++
++            @GlobalConfig(value = "use-survival-drops", validator = AprilFoolsRuntimeSyncValidator.class)
++            public boolean useSurvivalDrops = true;
++
++            private static class AprilFoolsFeatureValidator extends BooleanConfigValidator {
++                @Override
++                public void verify(Boolean old, Boolean value) throws IllegalArgumentException {
++                    LeavesFeatureSet.register(LeavesFeature.of("april_fools_blocks", value));
++                    if (old != null && !old.equals(value)) {
++                        AprilFoolsProtocol.broadcastState();
++                    }
++                }
++            }
++
++            @SuppressWarnings("unused")
++            private static class AprilFoolsRuntimeSyncValidator extends BooleanConfigValidator {
++                @Override
++                public void verify(Boolean old, Boolean value) throws IllegalArgumentException {
++                    if (old != null && !old.equals(value)) {
++                        AprilFoolsProtocol.broadcastState();
++                    }
++                }
++            }
++        }
++
+         @GlobalConfig(value = "renewable-elytra", validator = RenewableElytraValidator.class)
+         public double renewableElytra = -1.0F;
+ 
+@@ -931,6 +978,14 @@ public final class LeavesConfig {
+             }
+         }
+ 
++        public AprilFoolsConfig aprilFools = new AprilFoolsConfig();
++
++        @GlobalConfigCategory("april-fools")
++        public static class AprilFoolsConfig {
++            @GlobalConfig("protocol")
++            public boolean enable = true;
++        }
++
+         public SyncmaticaConfig syncmatica = new SyncmaticaConfig();
+ 
+         @GlobalConfigCategory("syncmatica")
+diff --git "a/D:/traeprojects/Leaves26.2/Leaves-dev-26.2-full/leaves-server//src//main//java//org//leavesmc//leaves//aprilfools//AprilFoolsBehaviorHooks.java" "b/D:/traeprojects/Leaves26.2/Leaves-dev-26.2-full/leaves-server//src//main//java//org//leavesmc//leaves//aprilfools//AprilFoolsBehaviorHooks.java"
+new file mode 100644
+index 0000000..1b56f2b
+--- /dev/null
++++ "b/D:/traeprojects/Leaves26.2/Leaves-dev-26.2-full/leaves-server//src//main//java//org//leavesmc//leaves//aprilfools//AprilFoolsBehaviorHooks.java"
+@@ -0,0 +1,25 @@
++package org.leavesmc.leaves.aprilfools;
++
++import net.minecraft.core.BlockPos;
++import net.minecraft.core.Direction;
++import net.minecraft.server.level.ServerLevel;
++import net.minecraft.world.level.block.state.BlockState;
++import org.jetbrains.annotations.NotNull;
++
++public final class AprilFoolsBehaviorHooks {
++
++    private AprilFoolsBehaviorHooks() {
++    }
++
++    public static boolean shouldSchedule(@NotNull AprilFoolsMode mode, @NotNull ServerLevel level, @NotNull BlockPos pos, @NotNull BlockState state) {
++        return AprilFoolsFeatureHelper.isEnabled(mode) && AprilFoolsFeatureHelper.canActAt(level, pos, state);
++    }
++
++    public static @NotNull BlockPos getTargetPos(@NotNull BlockPos pos, @NotNull Direction facing) {
++        return AprilFoolsFeatureHelper.frontPos(pos, facing);
++    }
++
++    public static @NotNull BlockPos getSourcePos(@NotNull BlockPos pos, @NotNull Direction facing) {
++        return AprilFoolsFeatureHelper.backPos(pos, facing);
++    }
++}
+diff --git "a/D:/traeprojects/Leaves26.2/Leaves-dev-26.2-full/leaves-server//src//main//java//org//leavesmc//leaves//aprilfools//AprilFoolsConstants.java" "b/D:/traeprojects/Leaves26.2/Leaves-dev-26.2-full/leaves-server//src//main//java//org//leavesmc//leaves//aprilfools//AprilFoolsConstants.java"
+new file mode 100644
+index 0000000..562c9df
+--- /dev/null
++++ "b/D:/traeprojects/Leaves26.2/Leaves-dev-26.2-full/leaves-server//src//main//java//org//leavesmc//leaves//aprilfools//AprilFoolsConstants.java"
+@@ -0,0 +1,18 @@
++package org.leavesmc.leaves.aprilfools;
++
++import net.minecraft.resources.Identifier;
++import org.leavesmc.leaves.LeavesConfig;
++
++public final class AprilFoolsConstants {
++
++    public static final String NAMESPACE = "aprilfools";
++    public static final Identifier PICKAXE_BLOCK_ID = Identifier.fromNamespaceAndPath(NAMESPACE, "pickaxe_block");
++    public static final Identifier PLACE_BLOCK_ID = Identifier.fromNamespaceAndPath(NAMESPACE, "place_block");
++
++    private AprilFoolsConstants() {
++    }
++
++    public static boolean isAnyFeatureEnabled() {
++        return LeavesConfig.modify.aprilFools.pickaxeBlock || LeavesConfig.modify.aprilFools.placeBlock;
++    }
++}
+diff --git "a/D:/traeprojects/Leaves26.2/Leaves-dev-26.2-full/leaves-server//src//main//java//org//leavesmc//leaves//aprilfools//AprilFoolsFeatureHelper.java" "b/D:/traeprojects/Leaves26.2/Leaves-dev-26.2-full/leaves-server//src//main//java//org//leavesmc//leaves//aprilfools//AprilFoolsFeatureHelper.java"
+new file mode 100644
+index 0000000..efb13bd
+--- /dev/null
++++ "b/D:/traeprojects/Leaves26.2/Leaves-dev-26.2-full/leaves-server//src//main//java//org//leavesmc//leaves//aprilfools//AprilFoolsFeatureHelper.java"
+@@ -0,0 +1,45 @@
++package org.leavesmc.leaves.aprilfools;
++
++import net.minecraft.core.BlockPos;
++import net.minecraft.core.Direction;
++import net.minecraft.world.level.Level;
++import net.minecraft.world.level.block.state.BlockState;
++import org.jetbrains.annotations.NotNull;
++import org.leavesmc.leaves.LeavesConfig;
++
++public final class AprilFoolsFeatureHelper {
++
++    private AprilFoolsFeatureHelper() {
++    }
++
++    public static boolean isEnabled(@NotNull AprilFoolsMode mode) {
++        return switch (mode) {
++            case PICKAXE -> LeavesConfig.modify.aprilFools.pickaxeBlock;
++            case PLACE -> LeavesConfig.modify.aprilFools.placeBlock;
++        };
++    }
++
++    public static @NotNull BlockPos frontPos(@NotNull BlockPos pos, @NotNull Direction facing) {
++        return pos.relative(facing);
++    }
++
++    public static @NotNull BlockPos backPos(@NotNull BlockPos pos, @NotNull Direction facing) {
++        return pos.relative(facing.getOpposite());
++    }
++
++    public static boolean shouldConsumeItemEntities() {
++        return LeavesConfig.modify.aprilFools.placeBlockConsumeItemEntities;
++    }
++
++    public static boolean shouldBreakUnbreakable() {
++        return LeavesConfig.modify.aprilFools.pickaxeBlockBreakUnbreakable;
++    }
++
++    public static boolean shouldUseSurvivalDrops() {
++        return LeavesConfig.modify.aprilFools.useSurvivalDrops;
++    }
++
++    public static boolean canActAt(@NotNull Level level, @NotNull BlockPos pos, @NotNull BlockState state) {
++        return !level.isClientSide() && state.isSolidRender();
++    }
++}
+diff --git "a/D:/traeprojects/Leaves26.2/Leaves-dev-26.2-full/leaves-server//src//main//java//org//leavesmc//leaves//aprilfools//AprilFoolsMode.java" "b/D:/traeprojects/Leaves26.2/Leaves-dev-26.2-full/leaves-server//src//main//java//org//leavesmc//leaves//aprilfools//AprilFoolsMode.java"
+new file mode 100644
+index 0000000..f4780cb
+--- /dev/null
++++ "b/D:/traeprojects/Leaves26.2/Leaves-dev-26.2-full/leaves-server//src//main//java//org//leavesmc//leaves//aprilfools//AprilFoolsMode.java"
+@@ -0,0 +1,6 @@
++package org.leavesmc.leaves.aprilfools;
++
++public enum AprilFoolsMode {
++    PICKAXE,
++    PLACE
++}
+diff --git "a/D:/traeprojects/Leaves26.2/Leaves-dev-26.2-full/leaves-server//src//main//java//org//leavesmc//leaves//aprilfools//AprilFoolsPlayerState.java" "b/D:/traeprojects/Leaves26.2/Leaves-dev-26.2-full/leaves-server//src//main//java//org//leavesmc//leaves//aprilfools//AprilFoolsPlayerState.java"
+new file mode 100644
+index 0000000..7b1c325
+--- /dev/null
++++ "b/D:/traeprojects/Leaves26.2/Leaves-dev-26.2-full/leaves-server//src//main//java//org//leavesmc//leaves//aprilfools//AprilFoolsPlayerState.java"
+@@ -0,0 +1,57 @@
++package org.leavesmc.leaves.aprilfools;
++
++import net.minecraft.nbt.CompoundTag;
++import net.minecraft.server.level.ServerPlayer;
++import org.jetbrains.annotations.NotNull;
++import org.jetbrains.annotations.Nullable;
++
++import java.util.Map;
++import java.util.UUID;
++import java.util.concurrent.ConcurrentHashMap;
++
++public final class AprilFoolsPlayerState {
++
++    private static final Map<UUID, ClientSupport> CLIENT_SUPPORT = new ConcurrentHashMap<>();
++
++    private AprilFoolsPlayerState() {
++    }
++
++    public static void setSupport(@NotNull ServerPlayer player, @NotNull String version, @Nullable CompoundTag nbt) {
++        CLIENT_SUPPORT.put(player.getUUID(), ClientSupport.from(version, nbt));
++    }
++
++    public static void remove(@NotNull ServerPlayer player) {
++        CLIENT_SUPPORT.remove(player.getUUID());
++    }
++
++    public static boolean supportsAprilFoolsBlocks(@NotNull ServerPlayer player) {
++        return CLIENT_SUPPORT.containsKey(player.getUUID());
++    }
++
++    public static @Nullable ClientSupport getSupport(@NotNull ServerPlayer player) {
++        return CLIENT_SUPPORT.get(player.getUUID());
++    }
++
++    public record ClientSupport(
++        @NotNull String version,
++        boolean pickaxeBlock,
++        boolean placeBlock,
++        boolean placeBlockConsumeItemEntities,
++        boolean pickaxeBlockBreakUnbreakable,
++        boolean useSurvivalDrops
++    ) {
++        public static @NotNull ClientSupport from(@NotNull String version, @Nullable CompoundTag nbt) {
++            if (nbt == null) {
++                return new ClientSupport(version, true, true, true, true, true);
++            }
++            return new ClientSupport(
++                version,
++                nbt.getBooleanOr("pickaxe_block", true),
++                nbt.getBooleanOr("place_block", true),
++                nbt.getBooleanOr("place_block_consume_item_entities", true),
++                nbt.getBooleanOr("pickaxe_block_break_unbreakable", true),
++                nbt.getBooleanOr("survival_drops", true)
++            );
++        }
++    }
++}
+diff --git "a/D:/traeprojects/Leaves26.2/Leaves-dev-26.2-full/leaves-server//src//main//java//org//leavesmc//leaves//protocol//aprilfools//AprilFoolsProtocol.java" "b/D:/traeprojects/Leaves26.2/Leaves-dev-26.2-full/leaves-server//src//main//java//org//leavesmc//leaves//protocol//aprilfools//AprilFoolsProtocol.java"
+new file mode 100644
+index 0000000..ad21657
+--- /dev/null
++++ "b/D:/traeprojects/Leaves26.2/Leaves-dev-26.2-full/leaves-server//src//main//java//org//leavesmc//leaves//protocol//aprilfools//AprilFoolsProtocol.java"
+@@ -0,0 +1,101 @@
++package org.leavesmc.leaves.protocol.aprilfools;
++
++import net.minecraft.network.FriendlyByteBuf;
++import net.minecraft.network.codec.StreamCodec;
++import net.minecraft.nbt.CompoundTag;
++import net.minecraft.resources.Identifier;
++import net.minecraft.server.level.ServerPlayer;
++import net.minecraft.server.MinecraftServer;
++import org.jetbrains.annotations.Contract;
++import org.jetbrains.annotations.NotNull;
++import org.leavesmc.leaves.aprilfools.AprilFoolsPlayerState;
++import org.leavesmc.leaves.LeavesConfig;
++import org.leavesmc.leaves.protocol.core.LeavesCustomPayload;
++import org.leavesmc.leaves.protocol.core.LeavesProtocol;
++import org.leavesmc.leaves.protocol.core.ProtocolHandler;
++import org.leavesmc.leaves.protocol.core.ProtocolUtils;
++
++@LeavesProtocol.Register(namespace = "aprilfools")
++public class AprilFoolsProtocol implements LeavesProtocol {
++
++    public static final String PROTOCOL_ID = "aprilfools";
++    public static final String PROTOCOL_VERSION = ProtocolUtils.buildProtocolVersion(PROTOCOL_ID);
++
++    @Contract("_ -> new")
++    public static Identifier id(String path) {
++        return Identifier.tryBuild(PROTOCOL_ID, path);
++    }
++
++    private static @NotNull CompoundTag createConfigTag() {
++        CompoundTag tag = new CompoundTag();
++        tag.putString("protocol_version", PROTOCOL_VERSION);
++        tag.putBoolean("pickaxe_block", LeavesConfig.modify.aprilFools.pickaxeBlock);
++        tag.putBoolean("place_block", LeavesConfig.modify.aprilFools.placeBlock);
++        tag.putBoolean("survival_drops", LeavesConfig.modify.aprilFools.useSurvivalDrops);
++        tag.putBoolean("place_block_consume_item_entities", LeavesConfig.modify.aprilFools.placeBlockConsumeItemEntities);
++        tag.putBoolean("pickaxe_block_break_unbreakable", LeavesConfig.modify.aprilFools.pickaxeBlockBreakUnbreakable);
++        return tag;
++    }
++
++    @ProtocolHandler.PlayerJoin
++    public static void onPlayerJoin(@NotNull ServerPlayer player) {
++        sendState(player);
++    }
++
++    @ProtocolHandler.PayloadReceiver(payload = AprilFoolsClientHelloPayload.class)
++    private static void handleClientHello(@NotNull ServerPlayer player, @NotNull AprilFoolsClientHelloPayload payload) {
++        AprilFoolsPlayerState.setSupport(player, payload.version(), payload.nbt());
++    }
++
++    @ProtocolHandler.PlayerLeave
++    public static void onPlayerLeave(@NotNull ServerPlayer player) {
++        AprilFoolsPlayerState.remove(player);
++    }
++
++    public static void sendState(@NotNull ServerPlayer player) {
++        ProtocolUtils.sendPayloadPacket(player, new AprilFoolsHelloPayload(PROTOCOL_VERSION, createConfigTag()));
++    }
++
++    public static void broadcastState() {
++        for (ServerPlayer player : MinecraftServer.getServer().getPlayerList().getPlayers()) {
++            if (AprilFoolsPlayerState.supportsAprilFoolsBlocks(player)) {
++                sendState(player);
++            }
++        }
++    }
++
++    @Override
++    public boolean isActive() {
++        return LeavesConfig.protocol.aprilFools.enable;
++    }
++
++    public record AprilFoolsHelloPayload(String version, CompoundTag nbt) implements LeavesCustomPayload {
++
++        @ID
++        private static final Identifier HELLO_ID = id("hello");
++
++        @Codec
++        private static final StreamCodec<FriendlyByteBuf, AprilFoolsHelloPayload> CODEC = StreamCodec.of(
++            (buf, payload) -> {
++                buf.writeUtf(payload.version());
++                buf.writeNbt(payload.nbt());
++            },
++            buffer -> new AprilFoolsHelloPayload(buffer.readUtf(64), buffer.readNbt())
++        );
++    }
++
++    public record AprilFoolsClientHelloPayload(String version, CompoundTag nbt) implements LeavesCustomPayload {
++
++        @ID
++        private static final Identifier CLIENT_HELLO_ID = id("client_hello");
++
++        @Codec
++        private static final StreamCodec<FriendlyByteBuf, AprilFoolsClientHelloPayload> CODEC = StreamCodec.of(
++            (buf, payload) -> {
++                buf.writeUtf(payload.version());
++                buf.writeNbt(payload.nbt());
++            },
++            buffer -> new AprilFoolsClientHelloPayload(buffer.readUtf(64), buffer.readNbt())
++        );
++    }
++}
+diff --git "a/D:/traeprojects/Leaves26.2/Leaves-dev-26.2-full/leaves-server//src//main//resources//data//aprilfools//recipe//pickaxe_block.json" "b/D:/traeprojects/Leaves26.2/Leaves-dev-26.2-full/leaves-server//src//main//resources//data//aprilfools//recipe//pickaxe_block.json"
+new file mode 100644
+index 0000000..acc5fd6
+--- /dev/null
++++ "b/D:/traeprojects/Leaves26.2/Leaves-dev-26.2-full/leaves-server//src//main//resources//data//aprilfools//recipe//pickaxe_block.json"
+@@ -0,0 +1,17 @@
++{
++  "type": "minecraft:crafting_shaped",
++  "category": "equipment",
++  "key": {
++    "C": "minecraft:cobblestone",
++    "P": "#aprilfools:pickaxe_block_pickaxes",
++    "R": "minecraft:redstone"
++  },
++  "pattern": [
++    "CPC",
++    "C C",
++    "CRC"
++  ],
++  "result": {
++    "id": "aprilfools:pickaxe_block"
++  }
++}
+diff --git "a/D:/traeprojects/Leaves26.2/Leaves-dev-26.2-full/leaves-server//src//main//resources//data//aprilfools//recipe//place_block.json" "b/D:/traeprojects/Leaves26.2/Leaves-dev-26.2-full/leaves-server//src//main//resources//data//aprilfools//recipe//place_block.json"
+new file mode 100644
+index 0000000..f815851
+--- /dev/null
++++ "b/D:/traeprojects/Leaves26.2/Leaves-dev-26.2-full/leaves-server//src//main//resources//data//aprilfools//recipe//place_block.json"
+@@ -0,0 +1,18 @@
++{
++  "type": "minecraft:crafting_shaped",
++  "category": "redstone",
++  "key": {
++    "C": "minecraft:cobblestone",
++    "H": "minecraft:hopper",
++    "R": "minecraft:redstone",
++    "B": "minecraft:bow"
++  },
++  "pattern": [
++    "CHC",
++    "CRC",
++    "CBC"
++  ],
++  "result": {
++    "id": "aprilfools:place_block"
++  }
++}
+diff --git "a/D:/traeprojects/Leaves26.2/Leaves-dev-26.2-full/leaves-server//src//main//resources//data//aprilfools//tags//item//pickaxe_block_pickaxes.json" "b/D:/traeprojects/Leaves26.2/Leaves-dev-26.2-full/leaves-server//src//main//resources//data//aprilfools//tags//item//pickaxe_block_pickaxes.json"
+new file mode 100644
+index 0000000..874881c
+--- /dev/null
++++ "b/D:/traeprojects/Leaves26.2/Leaves-dev-26.2-full/leaves-server//src//main//resources//data//aprilfools//tags//item//pickaxe_block_pickaxes.json"
+@@ -0,0 +1,11 @@
++{
++  "replace": false,
++  "values": [
++    "minecraft:wooden_pickaxe",
++    "minecraft:stone_pickaxe",
++    "minecraft:iron_pickaxe",
++    "minecraft:golden_pickaxe",
++    "minecraft:diamond_pickaxe",
++    "minecraft:netherite_pickaxe"
++  ]
++}
+
+

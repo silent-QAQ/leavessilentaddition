@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "C": "minecraft:cobblestone",
+    "P": "#aprilfools:pickaxe_block_pickaxes",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    "CPC",
+    "C C",
+    "CRC"
+  ],
+  "result": {
+    "id": "aprilfools:pickaxe_block"
+  }
+}

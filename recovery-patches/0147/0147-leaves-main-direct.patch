@@ -1,0 +1,14 @@
+diff --git a/leaves-server/src/main/java/org/leavesmc/leaves/LeavesConfig.java b/leaves-server/src/main/java/org/leavesmc/leaves/LeavesConfig.java
+index 03deb42..80fb339 100644
+--- a/leaves-server/src/main/java/org/leavesmc/leaves/LeavesConfig.java
++++ b/leaves-server/src/main/java/org/leavesmc/leaves/LeavesConfig.java
+@@ -689,6 +689,9 @@ public final class LeavesConfig {
+         @GlobalConfig("soft-ores")
+         public boolean softOres = false;
+ 
++        @GlobalConfig("restore-sulfur-cube-dispenser-equip-bug")
++        public boolean restoreSulfurCubeDispenserEquipBug = false;
++
+         @GlobalConfig("despawn-enderman-with-block")
+         public boolean despawnEndermanWithBlock = false;
+ 

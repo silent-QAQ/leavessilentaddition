@@ -11,8 +11,10 @@ import org.leavesmc.leaves.config.api.ConfigValidator;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -78,6 +80,8 @@ public class GlobalConfigManager {
         try {
             Object category = categoryField.get(upstreamField);
             String categoryPath = upstreamPath + globalCategory.value() + ".";
+            ensureSectionPath(categoryPath.substring(0, categoryPath.length() - 1));
+            setBlockComments(categoryPath.substring(0, categoryPath.length() - 1), globalCategory.comment());
             for (Field field : categoryField.getType().getDeclaredFields()) {
                 initField(field, category, categoryPath);
             }
@@ -115,6 +119,7 @@ public class GlobalConfigManager {
                 LeavesLogger.LOGGER.warn("{}, reset to {}", e.getMessage(), defValue);
             }
 
+            setBlockComments(path, globalConfig.comment());
             verifiedConfigs.put(path.substring(CONFIG_START.length()), verifiedConfig);
             traverseToNodeOrCreate(path.substring(CONFIG_START.length()));
         } catch (Exception e) {
@@ -138,6 +143,26 @@ public class GlobalConfigManager {
 
     public static VerifiedConfig getVerifiedConfig(String path) {
         return verifiedConfigs.get(path);
+    }
+
+    private static void ensureSectionPath(@NotNull String path) {
+        if (LeavesConfig.config.contains(path, false)) {
+            return;
+        }
+        LeavesConfig.config.createSection(path);
+    }
+
+    private static void setBlockComments(@NotNull String path, String[] comments) {
+        if (comments.length == 0) {
+            return;
+        }
+
+        List<String> lines = Arrays.stream(comments)
+            .filter(line -> line != null && !line.isBlank())
+            .toList();
+        if (!lines.isEmpty()) {
+            LeavesConfig.config.setComments(path, lines);
+        }
     }
 
     private static class ConfigNode {

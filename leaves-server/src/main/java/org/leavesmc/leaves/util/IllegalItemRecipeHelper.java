@@ -109,7 +109,10 @@ public final class IllegalItemRecipeHelper {
 
     private static void clearRecipes() {
         for (String key : recipeKeys()) {
-            Bukkit.removeRecipe(new NamespacedKey("leaves", KEY_PREFIX + key));
+            NamespacedKey namespacedKey = new NamespacedKey("leaves", KEY_PREFIX + key);
+            if (Bukkit.getRecipe(namespacedKey) != null) {
+                Bukkit.removeRecipe(namespacedKey);
+            }
         }
     }
 

@@ -13,6 +13,8 @@ import java.lang.annotation.Target;
 public @interface GlobalConfig {
     String value();
 
+    String[] comment() default {};
+
     boolean lock() default false;
 
     Class<? extends ConfigValidator<?>> validator() default AutoConfigValidator.class;

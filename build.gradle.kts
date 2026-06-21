@@ -18,6 +18,7 @@ subprojects {
     }
 
     repositories {
+        maven(rootProject.file("local-maven"))
         mavenCentral()
         maven("https://repo.papermc.io/repository/maven-public/")
         maven("https://repo.leavesmc.org/releases") {

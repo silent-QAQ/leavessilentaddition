@@ -37,6 +37,14 @@ for %%i in ("%APP_HOME%") do set APP_HOME=%%~fi
 
 @rem Add default JVM options here. You can also use JAVA_OPTS and GRADLE_OPTS to pass JVM options to this script.
 set DEFAULT_JVM_OPTS="-Xmx64m" "-Xms64m"
+set LOCAL_GRADLE_BIN=
+
+for %%d in (
+    "C:\Users\Administrator\.gradle\wrapper\dists\gradle-9.2.1-bin\2t0n5ozlw9xmuyvbp7dnzaxug\gradle-9.2.1\bin\gradle.bat"
+    "C:\Users\Administrator\.gradle\wrapper\dists\gradle-9.2.1-bin\9fgc9dy84duywbml6zqd0l4mo\gradle-9.2.1\bin\gradle.bat"
+) do (
+    if not defined LOCAL_GRADLE_BIN if exist %%~d set LOCAL_GRADLE_BIN=%%~d
+)
 
 @rem Find java.exe
 if defined JAVA_HOME goto findJavaFromJavaHome
@@ -70,6 +78,10 @@ goto fail
 :execute
 @rem Setup the command line
 
+if defined LOCAL_GRADLE_BIN (
+    "%LOCAL_GRADLE_BIN%" %*
+    goto end
+)
 
 
 @rem Execute Gradle

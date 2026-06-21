@@ -56,5 +56,11 @@ run
 # other sh
 *.sh
 
+# local build recovery and patch-generation scratch
+/__patchgen_rel/
+/__patchgen_rel2/
+/tmp-paper-api-src/
+/tools/java-runtime-epsilon/
+
 !gradle/wrapper/gradle-wrapper.jar
 !scripts/*.sh

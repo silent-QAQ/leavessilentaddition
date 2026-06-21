@@ -11,7 +11,9 @@ import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 
 import static org.leavesmc.leaves.config.GlobalConfigManager.CONFIG_START;
 
@@ -24,6 +26,7 @@ public class GlobalConfigCreator {
     public static void main(String[] args) {
         config = new YamlConfiguration();
         config.options().setHeader(Collections.singletonList(LeavesConfig.CONFIG_HEADER));
+        config.options().parseComments(true);
 
         config.set("config-version", LeavesConfig.CURRENT_CONFIG_VERSION);
 
@@ -49,6 +52,7 @@ public class GlobalConfigCreator {
         try {
             Object category = categoryField.get(upstreamField);
             String categoryPath = upstreamPath + globalCategory.value() + ".";
+            setBlockComments(categoryPath.substring(0, categoryPath.length() - 1), globalCategory.comment());
             for (Field field : categoryField.getType().getDeclaredFields()) {
                 initField(field, category, categoryPath);
             }
@@ -79,8 +83,23 @@ public class GlobalConfigCreator {
         try {
             VerifiedConfig verifiedConfig = VerifiedConfig.build(globalConfig, field, upstreamField, upstreamPath);
             config.set(verifiedConfig.path(), verifiedConfig.validator().saveConvert(field.get(upstreamField)));
+            setBlockComments(verifiedConfig.path(), globalConfig.comment());
         } catch (Exception e) {
             e.printStackTrace();
         }
     }
+
+    private static void setBlockComments(@NotNull String path, String[] comments) {
+        if (comments.length == 0) {
+            return;
+        }
+
+        List<String> lines = Arrays.stream(comments)
+            .filter(line -> line != null && !line.isBlank())
+            .toList();
+        if (!lines.isEmpty()) {
+            config.setComments(path, lines);
+        }
+    }
+
 }

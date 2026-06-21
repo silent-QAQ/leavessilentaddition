@@ -1,0 +1,17 @@
+diff --git a/leaves-server/src/main/java/org/leavesmc/leaves/LeavesConfig.java b/leaves-server/src/main/java/org/leavesmc/leaves/LeavesConfig.java
+index 03deb42..2bfef5e 100644
+--- a/leaves-server/src/main/java/org/leavesmc/leaves/LeavesConfig.java
++++ b/leaves-server/src/main/java/org/leavesmc/leaves/LeavesConfig.java
+@@ -692,6 +692,12 @@ public final class LeavesConfig {
+         @GlobalConfig("restore-sulfur-cube-dispenser-equip-bug")
+         public boolean restoreSulfurCubeDispenserEquipBug = false;
+ 
++        @GlobalConfig("boat-leash-elastic-distance")
++        public double boatLeashElasticDistance = 4.0D;
++
++        @GlobalConfig("boat-leash-snap-distance")
++        public double boatLeashSnapDistance = 40.0D;
++
+         @GlobalConfig("despawn-enderman-with-block")
+         public boolean despawnEndermanWithBlock = false;
+ 

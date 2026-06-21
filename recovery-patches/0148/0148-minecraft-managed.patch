@@ -1,0 +1,122 @@
+diff --git a/net/minecraft/world/entity/monster/cubemob/SulfurCube.java b/net/minecraft/world/entity/monster/cubemob/SulfurCube.java
+index 1856b05..9fdf2df 100644
+--- a/net/minecraft/world/entity/monster/cubemob/SulfurCube.java
++++ b/net/minecraft/world/entity/monster/cubemob/SulfurCube.java
+@@ -6,11 +6,13 @@ import java.util.EnumSet;
+ import java.util.List;
+ import java.util.Map;
+ import java.util.Optional;
++import java.util.UUID;
+ import java.util.function.Predicate;
+ import java.util.stream.Collectors;
+ import net.minecraft.advancements.triggers.CriteriaTriggers;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.Holder;
++import net.minecraft.core.UUIDUtil;
+ import net.minecraft.core.component.DataComponentGetter;
+ import net.minecraft.core.component.DataComponentType;
+ import net.minecraft.core.component.DataComponents;
+@@ -38,6 +40,7 @@ import net.minecraft.world.DifficultyInstance;
+ import net.minecraft.world.InteractionHand;
+ import net.minecraft.world.InteractionResult;
+ import net.minecraft.world.damagesource.DamageSource;
++import net.minecraft.world.damagesource.DamageTypes;
+ import net.minecraft.world.entity.AgeableMob;
+ import net.minecraft.world.entity.Bucketable;
+ import net.minecraft.world.entity.Entity;
+@@ -86,6 +89,7 @@ public class SulfurCube extends AbstractCubeMob implements Bucketable, Shearable
+     private int pickupTimer = 0;
+     private int pushSoundCooldown = 0;
+     private boolean floatsInLiquids = false;
++    private @Nullable UUID magmaBlockProvider;
+     private static final double MAX_PLAYER_PUSH_SPEED = 0.5;
+@@ -415,6 +419,9 @@ public class SulfurCube extends AbstractCubeMob implements Bucketable, Shearable
+             this.floatsInLiquids = false;
+             this.explosionData = Optional.empty();
+             this.contactDamages.clear();
++            if (!current.is(Items.MAGMA_BLOCK)) {
++                this.magmaBlockProvider = null;
++            }
+             this.knockbackModifier = SulfurCubeArchetype.DEFAULT_KNOCKBACK_MODIFIERS;
+@@ -499,7 +506,7 @@ public class SulfurCube extends AbstractCubeMob implements Bucketable, Shearable
+ 
+                     return InteractionResult.SUCCESS;
+                 } else if (isSwallowableItem(heldItem)) {
+-                    boolean itWorked = this.equipItem(heldItem);
++                    boolean itWorked = this.equipItem(heldItem, player);
+                     if (itWorked) {
+                         heldItem.consume(1, player);
+                         this.gameEvent(GameEvent.ENTITY_INTERACT);
+@@ -527,6 +534,10 @@ public class SulfurCube extends AbstractCubeMob implements Bucketable, Shearable
+     }
+ 
+     public boolean equipItem(final ItemStack heldItem) {
++        return this.equipItem(heldItem, null);
++    }
++
++    public boolean equipItem(final ItemStack heldItem, final @Nullable Player player) {
+         if (this.isBaby()) {
+             return false;
+         }
+@@ -545,6 +556,7 @@ public class SulfurCube extends AbstractCubeMob implements Bucketable, Shearable
+ 
+         if (!this.level().isClientSide()) {
+             ItemStack swallowedItem = this.getItemBySlot(EquipmentSlot.BODY);
++            this.setMagmaBlockProvider(heldItem.is(Items.MAGMA_BLOCK) ? player : null);
+             this.setItemSlotAndDropWhenKilled(EquipmentSlot.BODY, heldItem.copyWithCount(1));
+@@ -560,13 +572,26 @@ public class SulfurCube extends AbstractCubeMob implements Bucketable, Shearable
+     private void applyContactDamage(final Entity entity) {
+         if (this.level() instanceof ServerLevel serverLevel) {
+             for (SulfurCubeArchetype.ContactDamage damage : this.contactDamages) {
++                DamageSource damageSource = this.createContactDamageSource(damage);
+                 entity.hurtServer(
+-                    serverLevel, new DamageSource(damage.damageType(), damage.attributeToSource() ? this : null).eventEntityDamager(this).knownCause(org.bukkit.event.entity.EntityDamageEvent.DamageCause.CONTACT), damage.amount().sample(this.getRandom())
++                    serverLevel, damageSource.knownCause(org.bukkit.event.entity.EntityDamageEvent.DamageCause.CONTACT), damage.amount().sample(this.getRandom())
+                 );
+             }
+         }
+     }
+ 
++    private DamageSource createContactDamageSource(final SulfurCubeArchetype.ContactDamage damage) {
++        if (damage.damageType().is(DamageTypes.SULFUR_CUBE_HOT) && this.magmaBlockProvider != null) {
++            Player player = this.level().getPlayerByUUID(this.magmaBlockProvider);
++            if (player != null) {
++                return new DamageSource(damage.damageType(), this, player);
++            }
++        }
++
++        DamageSource damageSource = new DamageSource(damage.damageType(), damage.attributeToSource() ? this : null);
++        return damage.attributeToSource() ? damageSource : damageSource.eventEntityDamager(this);
++    }
++
+     protected void playEatingSound() {
+         this.makeSound(SoundEvents.SULFUR_CUBE_SMALL_EAT);
+@@ -698,6 +723,7 @@ public class SulfurCube extends AbstractCubeMob implements Bucketable, Shearable
+         ItemStack itemStack = entity.getItem();
+         if (this.canHoldItem(itemStack) && this.pickupTimer <= 0) {
+             this.onItemPickup(entity);
++            this.setMagmaBlockProvider(null);
+             this.setItemSlot(EquipmentSlot.BODY, itemStack.split(1));
+             this.playSound(this.getAbsorbSound());
+@@ -766,6 +792,7 @@ public class SulfurCube extends AbstractCubeMob implements Bucketable, Shearable
+         output.putInt("pickup_timer", this.pickupTimer);
+         output.putBoolean("from_bucket", this.fromBucket());
+         output.putInt("fuse", this.getFuse());
++        output.storeNullable("magma_block_provider", UUIDUtil.CODEC, this.magmaBlockProvider);
+     }
+@@ -773,10 +800,15 @@ public class SulfurCube extends AbstractCubeMob implements Bucketable, Shearable
+         this.pickupTimer = input.getIntOr("pickup_timer", 0);
+         this.setFromBucket(input.getBooleanOr("from_bucket", false));
+         this.setFuse(input.getIntOr("fuse", -1));
++        this.magmaBlockProvider = input.read("magma_block_provider", UUIDUtil.CODEC).orElse(null);
+         this.entityData.set(MAX_FUSE, this.getFuse());
+         super.readAdditionalSaveData(input);
+     }
+ 
++    private void setMagmaBlockProvider(final @Nullable Player player) {
++        this.magmaBlockProvider = player == null ? null : player.getUUID();
++    }
++
+     @Override
+     protected void doPush(final Entity entity) {
+         super.doPush(entity);

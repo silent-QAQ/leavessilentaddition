@@ -1,0 +1,53 @@
+From 40ea2a3254d52864d000fe30d3bfd42ae4a38511 Mon Sep 17 00:00:00 2001
+From: LeavesMC CI <ci@leavesmc.org>
+Date: Sun, 21 Jun 2026 09:35:01 +0800
+Subject: [PATCH] Disable portal light in configured regions
+
+---
+ ca/spottedleaf/moonrise/paper/PaperHooks.java | 11 +++++++++--
+ 1 file changed, 9 insertions(+), 2 deletions(-)
+
+diff --git a/ca/spottedleaf/moonrise/paper/PaperHooks.java b/ca/spottedleaf/moonrise/paper/PaperHooks.java
+index d69358d..f991ba5 100644
+--- a/ca/spottedleaf/moonrise/paper/PaperHooks.java
++++ b/ca/spottedleaf/moonrise/paper/PaperHooks.java
+@@ -19,6 +19,7 @@ import net.minecraft.world.entity.boss.enderdragon.EnderDragonPart;
+ import net.minecraft.world.level.BlockGetter;
+ import net.minecraft.world.level.ChunkPos;
+ import net.minecraft.world.level.Level;
++import net.minecraft.world.level.block.Blocks;
+ import net.minecraft.world.level.block.state.BlockState;
+ import net.minecraft.world.level.chunk.ChunkAccess;
+ import net.minecraft.world.level.chunk.LevelChunk;
+@@ -28,8 +29,9 @@ import net.minecraft.world.level.entity.EntityTypeTest;
+ import net.minecraft.world.phys.AABB;
+ import java.util.List;
+ import java.util.function.Predicate;
++import org.leavesmc.leaves.util.PortalNoLightSavedData;
+ 
+-public final class PaperHooks extends BaseChunkSystemHooks implements PlatformHooks {
++public class PaperHooks extends BaseChunkSystemHooks implements PlatformHooks { // Leaves - not final
+ 
+     private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
+ 
+@@ -40,6 +42,11 @@ public final class PaperHooks extends BaseChunkSystemHooks implements PlatformHo
+ 
+     @Override
+     public int getLightEmission(final BlockState blockState, final BlockGetter world, final BlockPos pos) {
++        if (world instanceof ServerLevel serverLevel
++            && (blockState.is(Blocks.NETHER_PORTAL) || blockState.is(Blocks.END_PORTAL))
++            && PortalNoLightSavedData.get(serverLevel).isPortalLightDisabled(pos)) {
++            return 0;
++        }
+         return blockState.getLightEmission();
+     }
+ 
+@@ -271,4 +278,4 @@ public final class PaperHooks extends BaseChunkSystemHooks implements PlatformHo
+     public boolean addTicketForEnderPearls(final ServerLevel world) {
+         return !world.paperConfig().misc.legacyEnderPearlBehavior;
+     }
+-}
+\ No newline at end of file
++}
+-- 
+2.53.0.windows.1

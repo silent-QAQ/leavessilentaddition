@@ -1,0 +1,54 @@
+diff --git a/net/minecraft/core/dispenser/ShulkerBoxDispenseBehavior.java b/net/minecraft/core/dispenser/ShulkerBoxDispenseBehavior.java
+index 736a6b6..a9c1935 100644
+--- a/net/minecraft/core/dispenser/ShulkerBoxDispenseBehavior.java
++++ b/net/minecraft/core/dispenser/ShulkerBoxDispenseBehavior.java
+@@ -3,6 +3,7 @@ package net.minecraft.core.dispenser;
+ import com.mojang.logging.LogUtils;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.Direction;
++import net.minecraft.core.component.DataComponents;
+ import net.minecraft.world.item.BlockItem;
+ import net.minecraft.world.item.ItemStack;
+ import net.minecraft.world.item.context.DirectionalPlaceContext;
+@@ -42,8 +43,12 @@ public class ShulkerBoxDispenseBehavior extends OptionalDispenseItemBehavior {
+             }
+             // CraftBukkit end
+             try {
++                ItemStack placeStack = org.bukkit.craftbukkit.inventory.CraftItemStack.asNMSCopy(event.getItem());
++                if (org.leavesmc.leaves.LeavesConfig.modify.oldMC.updater.shouldRemoveShulkerBoxCCENameOnDispense(placeStack)) {
++                    placeStack.remove(DataComponents.CUSTOM_NAME);
++                }
+                 // Paper start - track changed items in the dispense event
+-                this.setSuccess(blockItem.place(new DirectionalPlaceContext(source.level(), relativePos, facing, org.bukkit.craftbukkit.inventory.CraftItemStack.asNMSCopy(event.getItem()), clickedFace)).consumesAction());
++                this.setSuccess(blockItem.place(new DirectionalPlaceContext(source.level(), relativePos, facing, placeStack, clickedFace)).consumesAction());
+                 if (this.isSuccess()) {
+                     dispensed.shrink(1); // vanilla shrink is in the place function above, manually handle it here
+                 }
+diff --git a/net/minecraft/world/level/block/ShulkerBoxBlock.java b/net/minecraft/world/level/block/ShulkerBoxBlock.java
+index ccc3a38..b7c0fee 100644
+--- a/net/minecraft/world/level/block/ShulkerBoxBlock.java
++++ b/net/minecraft/world/level/block/ShulkerBoxBlock.java
+@@ -183,7 +183,22 @@ public class ShulkerBoxBlock extends BaseEntityBlock {
+ 
+     @Override
+     protected int getAnalogOutputSignal(final BlockState state, final Level level, final BlockPos pos, final Direction direction) {
+-        return AbstractContainerMenu.getRedstoneSignalFromBlockEntity(level.getBlockEntity(pos));
++        // Leaves start - update suppression crash fix
++        try {
++            BlockEntity blockEntity = level.getBlockEntity(pos);
++            return org.leavesmc.leaves.LeavesConfig.modify.oldMC.updater.matchesShulkerBoxCCEName(
++                    blockEntity instanceof ShulkerBoxBlockEntity shulkerBoxBlockEntity ? shulkerBoxBlockEntity.getCustomName() : null
++                ) ?
++                    AbstractContainerMenu.getRedstoneSignalFromContainer((net.minecraft.world.Container) blockEntity) :
++                    AbstractContainerMenu.getRedstoneSignalFromBlockEntity(blockEntity);
++        } catch (ClassCastException ex) {
++            if (org.leavesmc.leaves.LeavesConfig.modify.updateSuppressionCrashFix) {
++                throw new org.leavesmc.leaves.util.UpdateSuppressionException(pos, null, this, null, ex);
++            } else {
++                throw ex;
++            }
++        }
++        // Leaves end - update suppression crash fix
+     }
+ 
+     public @Nullable DyeColor getColor() {
