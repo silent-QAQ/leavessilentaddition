@@ -9,9 +9,9 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemContainerContents;
-import net.minecraft.world.level.block.CopperChestBlock;
 import net.minecraft.world.level.block.ShulkerBoxBlock;
 import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
+import net.minecraft.tags.BlockTags;
 import org.jetbrains.annotations.NotNull;
 import org.leavesmc.leaves.LeavesConfig;
 
@@ -103,23 +103,25 @@ public class ItemOverstackUtils {
         return getItemStackMaxCount(itemStack) > 1 && (!itemStack.isDamageableItem() || !itemStack.isDamaged());
     }
 
-    public static void tryStackShulkerBoxesInCopperChest(@NotNull BaseContainerBlockEntity container, int changedSlot) {
-        if (!(container.getBlockState().getBlock() instanceof CopperChestBlock)) {
-            return;
+    public static boolean tryStackShulkerBoxesInCopperChest(@NotNull BaseContainerBlockEntity container, int changedSlot) {
+        if (!container.getBlockState().is(BlockTags.COPPER_CHESTS)) {
+            return false;
         }
         if (changedSlot < 0 || changedSlot >= container.getContainerSize()) {
-            return;
+            return false;
         }
 
         ItemStack source = container.getItem(changedSlot);
         if (!isCopperChestAutoStackCandidate(source)) {
-            return;
+            return false;
         }
 
         int maxCount = getItemStackMaxCount(source);
         if (source.getCount() >= maxCount) {
-            return;
+            return false;
         }
+
+        boolean changed = false;
 
         for (int slot = 0; slot < container.getContainerSize(); slot++) {
             if (slot == changedSlot) {
@@ -138,12 +140,19 @@ public class ItemOverstackUtils {
 
             target.grow(transfer);
             source.shrink(transfer);
+            changed = true;
 
             if (source.isEmpty()) {
                 container.setItem(changedSlot, ItemStack.EMPTY);
                 break;
             }
         }
+
+        if (changed) {
+            container.setChanged();
+        }
+
+        return changed;
     }
 
     private interface ItemUtil {

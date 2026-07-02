@@ -31,6 +31,7 @@ import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
 import org.jetbrains.annotations.Nullable;
+import org.leavesmc.leaves.util.ItemOverstackUtils;
 import org.leavesmc.leaves.lithium.common.util.DirectionConstants;
 import org.leavesmc.leaves.lithium.common.world.WorldHelper;
 
@@ -74,10 +75,16 @@ public class HopperHelper {
             if (toStack.isEmpty()) {
                 ItemStack singleItem = transferStack.split(1);
                 to.setItem(targetSlot, singleItem);
+                if (to instanceof RandomizableContainerBlockEntity blockEntity) {
+                    ItemOverstackUtils.tryStackShulkerBoxesInCopperChest(blockEntity, targetSlot);
+                }
                 return true; //caller needs to call to.markDirty()
             } else if (toStack.getMaxStackSize() > (toCount = toStack.getCount()) && to.getMaxStackSize() > toCount && ItemStack.isSameItemSameComponents(toStack, transferStack)) {
                 transferStack.shrink(1);
                 toStack.grow(1);
+                if (to instanceof RandomizableContainerBlockEntity blockEntity) {
+                    ItemOverstackUtils.tryStackShulkerBoxesInCopperChest(blockEntity, targetSlot);
+                }
                 return true; //caller needs to call to.markDirty()
             }
         }

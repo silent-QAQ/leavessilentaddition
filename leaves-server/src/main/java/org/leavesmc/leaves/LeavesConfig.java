@@ -17,6 +17,8 @@ import org.jetbrains.annotations.NotNull;
 import org.leavesmc.leaves.bot.BotList;
 import org.leavesmc.leaves.bot.BotInventoryGui;
 import org.leavesmc.leaves.bot.ServerBot;
+import org.leavesmc.leaves.command.CreeperCommand;
+import org.leavesmc.leaves.command.NoLightCommand;
 import org.leavesmc.leaves.command.bot.BotCommand;
 import org.leavesmc.leaves.command.bot.PlayerCommand;
 import org.leavesmc.leaves.command.bot.TpbCommand;
@@ -105,6 +107,8 @@ public final class LeavesConfig {
         LeavesCommand.INSTANCE.register();
         PlayerCommand.INSTANCE.register();
         TpbCommand.INSTANCE.register();
+        NoLightCommand.INSTANCE.register();
+        CreeperCommand.INSTANCE.register();
         IllegalItemRecipeHelper.reloadRecipes();
         AprilFoolsRecipeHelper.reloadRecipes();
     }
@@ -354,6 +358,10 @@ public final class LeavesConfig {
 
             @GlobalConfigCategory(value = "block-updater", comment = "旧版方块更新机制与更新抑制相关选项。")
             public static class BlockUpdaterConfig {
+                public static final String SHULKER_BOX_CCE_DISABLED = "false";
+                public static final String SHULKER_BOX_CCE_DEFAULT = "true";
+                public static final String SHULKER_BOX_CCE_NAME_CN = "更新抑制器";
+                public static final String SHULKER_BOX_CCE_NAME_EN = "updateSuppression";
                 @TransferConfig("modify.instant-block-updater-reintroduced")
                 @TransferConfig("modify.minecraft-old.instant-block-updater-reintroduced")
                 @GlobalConfig(value = "instant-block-updater-reintroduced", lock = true, comment = {
@@ -364,7 +372,71 @@ public final class LeavesConfig {
 
                 @TransferConfig("modify.minecraft-old.cce-update-suppression")
                 @GlobalConfig(value = "cce-update-suppression", comment = "重新引入潜影盒 CCE 更新抑制器的旧配置项。")
-                public boolean cceUpdateSuppression = false;
+                public String shulkerBoxCCEReintroduced = SHULKER_BOX_CCE_DISABLED;
+
+                public boolean isShulkerBoxCCEReintroducedEnabled() {
+                    return !SHULKER_BOX_CCE_DISABLED.equalsIgnoreCase(this.shulkerBoxCCEReintroduced);
+                }
+
+                public boolean matchesShulkerBoxCCEName(final net.minecraft.network.chat.Component name) {
+                    if (!this.isShulkerBoxCCEReintroducedEnabled() || name == null) {
+                        return false;
+                    }
+
+                    final String plainName = name.getString();
+                    if (SHULKER_BOX_CCE_DEFAULT.equalsIgnoreCase(this.shulkerBoxCCEReintroduced)) {
+                        return SHULKER_BOX_CCE_NAME_CN.equals(plainName) || SHULKER_BOX_CCE_NAME_EN.equals(plainName);
+                    }
+
+                    return this.shulkerBoxCCEReintroduced.equals(plainName);
+                }
+
+                public boolean matchesShulkerBoxCCEName(final net.minecraft.world.item.ItemStack stack) {
+                    return this.matchesShulkerBoxCCEName(stack.getCustomName());
+                }
+
+                public boolean shouldRemoveShulkerBoxCCENameOnDispense(final net.minecraft.world.item.ItemStack stack) {
+                    return this.matchesShulkerBoxCCEName(stack);
+                }
+
+                private static class ShulkerBoxCCEReintroducedValidator implements ConfigValidator<String> {
+                    @Override
+                    public String loadConvert(Object value) throws IllegalArgumentException {
+                        return switch (value) {
+                            case String stringValue -> stringValue;
+                            case Boolean boolValue -> Boolean.toString(boolValue);
+                            case null, default -> throw new IllegalArgumentException("shulker-box-cce-reintroduced need string or boolean");
+                        };
+                    }
+
+                    @Override
+                    public Object saveConvert(String value) {
+                        if (BlockUpdaterConfig.SHULKER_BOX_CCE_DISABLED.equalsIgnoreCase(value)) {
+                            return false;
+                        }
+                        if (BlockUpdaterConfig.SHULKER_BOX_CCE_DEFAULT.equalsIgnoreCase(value)) {
+                            return true;
+                        }
+                        return value;
+                    }
+
+                    @Override
+                    public String stringConvert(String value) throws IllegalArgumentException {
+                        return value;
+                    }
+
+                    @Override
+                    public void verify(String old, String value) throws IllegalArgumentException {
+                        if (value == null || value.isBlank()) {
+                            throw new IllegalArgumentException("shulker-box-cce-reintroduced cannot be blank");
+                        }
+                    }
+
+                    @Override
+                    public List<String> valueSuggest() {
+                        return List.of("true", "false", "更新抑制器", "updateSuppression");
+                    }
+                }
 
                 @GlobalConfig(value = "sound-update-suppression", comment = "是否启用声音更新抑制。")
                 public boolean soundUpdateSuppression = false;
@@ -762,6 +834,57 @@ public final class LeavesConfig {
 
         @GlobalConfig(value = "disable-check-out-of-order-command", comment = "禁用乱序命令检查。")
         public boolean disableCheckOutOfOrderCommand = false;
+
+        @GlobalConfig(value = "command-creeper", validator = CommandCreeperValidator.class, comment = {
+            "启用 /creeper 命令。",
+            "false 为关闭，true 为仅 OP 可用，字符串则作为所需权限节点。"
+        })
+        public String commandCreeper = "false";
+
+        private static class CommandCreeperValidator extends StringConfigValidator {
+            @Override
+            public void verify(String old, String value) throws IllegalArgumentException {
+                if (value == null || value.isBlank()) {
+                    throw new IllegalArgumentException("command-creeper cannot be blank");
+                }
+                if (old != null && !old.equals(value)) {
+                    org.leavesmc.leaves.command.RootNode.reloadLeavesCommands();
+                }
+            }
+
+            @Override
+            public List<String> valueSuggest() {
+                return List.of("false", "true", "leaves.command.creeper");
+            }
+        }
+
+        public boolean isCommandCreeperEnabled() {
+            return !"false".equalsIgnoreCase(this.commandCreeper);
+        }
+
+        @GlobalConfig(value = "super-charged-creeper", comment = "增强闪电苦力怕，多生物击杀时每个生物都掉落头颅。")
+        public boolean superChargedCreeper = false;
+
+        @GlobalConfig(value = "player-drop-head", comment = "玩家被闪电苦力怕杀死时掉落玩家头颅。")
+        public boolean playerDropHead = false;
+
+        @GlobalConfig(value = "soft-deepslate", comment = "启用后深板岩及其变种与石头或圆石有相同硬度。")
+        public boolean softDeepslate = false;
+
+        @GlobalConfig(value = "soft-obsidian", comment = "启用后黑曜石与末地石有相同硬度。")
+        public boolean softObsidian = false;
+
+        @GlobalConfig(value = "soft-ores", comment = "启用后矿石与对应母岩有相同硬度。")
+        public boolean softOres = false;
+
+        @GlobalConfig(value = "restore-sulfur-cube-dispenser-equip-bug", comment = "还原发射器给硫方怪穿装备的旧行为。")
+        public boolean restoreSulfurCubeDispenserEquipBug = false;
+
+        @GlobalConfig(value = "boat-leash-elastic-distance", comment = "船连接拴绳时开始产生弹性拉扯的距离。")
+        public double boatLeashElasticDistance = 4.0D;
+
+        @GlobalConfig(value = "boat-leash-snap-distance", comment = "船连接拴绳时断裂的最大距离。")
+        public double boatLeashSnapDistance = 40.0D;
 
         @GlobalConfig(value = "despawn-enderman-with-block", comment = "允许手持方块的末影人自然消失。")
         public boolean despawnEndermanWithBlock = false;
