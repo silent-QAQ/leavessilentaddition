@@ -425,3 +425,19 @@ GUI 与交互增强：
 - 本分支私有增强
 - 已纳入受管链的内容
 - 仍属于直管源码侧的功能
+## Current Packaging Status (2026-07-02)
+
+- `:leaves-server:createLeavesclipJar` now includes these previously missing runtime-wired features:
+  - `0142` `/nolight` command registration
+  - `0144` `shulker-box-cce-reintroduced` config entry
+  - `0145` `/creeper` command registration, `command-creeper`, `super-charged-creeper`, `player-drop-head`
+  - `0146` `soft-deepslate`, `soft-obsidian`, `soft-ores`
+  - `0147` `restore-sulfur-cube-dispenser-equip-bug`
+  - `0149` `boat-leash-elastic-distance`, `boat-leash-snap-distance`
+  - copper chest same-NBT shulker auto-stack fix, including sleeping block entity / Lithium hopper fast-path compatibility
+- These directories/files are release or recovery materials only and do not participate in packaging by themselves:
+  - `leaves-patches/`
+  - `recovery-patches/`
+  - `PATCH_RECOVERY_0142_0149.md`
+- Current built artifact:
+  - `leaves-server/build/libs/leaves-leavesclip-26.2-R0.1-SNAPSHOT.jar`

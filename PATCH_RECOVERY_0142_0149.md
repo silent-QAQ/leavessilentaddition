@@ -261,3 +261,13 @@
    - 受管链材料
    - 直管源码材料
 3. 最后视需要额外建立一套 `leaves-patches` 发布包，用来承载 `leaves-server/src/main/java` 这部分功能改动
+## Current Runtime Status (2026-07-02)
+
+- The following direct-source pieces are now confirmed present in the packaged runtime JAR:
+  - `0142` `NoLightCommand` registration in `LeavesConfig.java`
+  - `0144` `shulker-box-cce-reintroduced` config wiring in `LeavesConfig.java`
+  - `0145` `CreeperCommand` registration plus `command-creeper`, `super-charged-creeper`, `player-drop-head`
+  - `0146` `soft-deepslate`, `soft-obsidian`, `soft-ores`
+  - `0147` `restore-sulfur-cube-dispenser-equip-bug`
+  - `0149` `boat-leash-elastic-distance`, `boat-leash-snap-distance`
+- `leaves-patches/` and `recovery-patches/` remain release/recovery artifacts only; they do not enter packaging unless their contents are also restored into the active source / managed patch chains.
