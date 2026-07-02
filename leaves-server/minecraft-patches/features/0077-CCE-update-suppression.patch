@@ -13,7 +13,7 @@ index 024b043a8a6f8f47434753dd79a8775855203160..ae2ab4bc7632ac35e5b18ffb4f20ba64
          // Leaves start - update suppression crash fix
          try {
 -            return AbstractContainerMenu.getRedstoneSignalFromBlockEntity(level.getBlockEntity(pos));
-+            return org.leavesmc.leaves.LeavesConfig.modify.oldMC.updater.cceUpdateSuppression ?
++            return org.leavesmc.leaves.LeavesConfig.modify.oldMC.updater.isShulkerBoxCCEReintroducedEnabled() ?
 +                    AbstractContainerMenu.getRedstoneSignalFromContainer((net.minecraft.world.Container) level.getBlockEntity(pos)) : // Leaves - make cce happy(?)
 +                    AbstractContainerMenu.getRedstoneSignalFromBlockEntity(level.getBlockEntity(pos));
          } catch (ClassCastException ex) {
